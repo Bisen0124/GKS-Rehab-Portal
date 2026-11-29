@@ -77,7 +77,7 @@ import { loadDraft, clearDraft, safeDate } from "../../utils/formDraftManager";
 import ModalActionButtons from "../Common/ModalActionButtons";
 import { validateCompulsoryFields, showApiErrorAlert } from "../../utils/formValidationHelper";
 
-import { printElementAsPdf } from "../../utils/pdfPrintHelper";
+import { printElementAsPdf, downloadElementAsPdf } from "../../utils/pdfPrintHelper";
 
 function SUD() {
 
@@ -1009,7 +1009,7 @@ function SUD() {
           element.classList.add("pdf-scale");
       
           const patientName = viewSUDData?.assessment?.name || viewSUDData?.name || viewSUDData?.patient_name || "Patient";
-          const gksId = viewSUDData?.assessment?.custom_code || viewSUDData?.assessment?.gks_id || viewSUDData?.custom_code || viewSUDData?.gks_id || viewSUDData?.uid || viewSUDData?.user_id || "";
+          const gksId = viewSUDData?.assessment?.gks_id || viewSUDData?.assessment?.custom_code || viewSUDData?.gks_id || viewSUDData?.custom_code || viewSUDData?.uid || viewSUDData?.user_id || "";
           const safeName = String(patientName).trim().replace(/\s+/g, "_");
           const safeId = String(gksId).trim().replace(/\s+/g, "_");
 
@@ -1025,10 +1025,7 @@ function SUD() {
             jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
           };
       
-          html2pdf()
-            .set(opt)
-            .from(element)
-            .save()
+          downloadElementAsPdf(element, opt?.filename || 'report.pdf')
             .then(() => {
               toast.success("Download complete!");
               element.classList.remove("pdf-scale");
@@ -1405,6 +1402,11 @@ function SUD() {
                 toggler={closeSUDmodal}
                 maxWidth="1200px"
             >
+        {SUDselectedUser && (
+          <div className="px-3 pt-3">
+            <PatientCommonInfo selectedUser={SUDselectedUser} />
+          </div>
+        )}
                 <form noValidate onSubmit={(e) => {
                     e.preventDefault();
                     handleSUDReadmission();
@@ -1734,6 +1736,11 @@ function SUD() {
                 toggler={closeSUDmodal}
                 maxWidth="1200px"
             >
+        {SUDselectedUser && (
+          <div className="px-3 pt-3">
+            <PatientCommonInfo selectedUser={SUDselectedUser} />
+          </div>
+        )}
                 <form noValidate onSubmit={(e) => {
                     e.preventDefault();
                     handleEditIndividualSUD();

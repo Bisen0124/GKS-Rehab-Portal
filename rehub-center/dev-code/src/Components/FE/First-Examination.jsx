@@ -38,7 +38,7 @@ import PatientViewHeader from "../Common/PatientViewHeader";
 import TableExportButtons from "../Common/TableExportButtons";
 import { SaveDraftButton, DraftNoticeBanner } from "../Common/SaveDraftButton";
 import { loadDraft, clearDraft, safeDate } from "../../utils/formDraftManager";
-import { printElementAsPdf } from "../../utils/pdfPrintHelper";
+import { printElementAsPdf, downloadElementAsPdf } from "../../utils/pdfPrintHelper";
 import ModalActionButtons from "../Common/ModalActionButtons";
 import { validateCompulsoryFields, showApiErrorAlert } from "../../utils/formValidationHelper";
 import { pickCleanText } from "../../utils/unicodeHelper";
@@ -63,7 +63,7 @@ const FirstExamination = () => {
     element.classList.add("pdf-scale");
 
     const patientName = viewFEData?.name || viewFEData?.patient_name || "Patient";
-    const gksId = viewFEData?.custom_code || viewFEData?.gks_id || viewFEData?.uid || viewFEData?.user_id || "";
+    const gksId = viewFEData?.gks_id || viewFEData?.custom_code || viewFEData?.uid || viewFEData?.user_id || "";
     const safeName = String(patientName).trim().replace(/\s+/g, "_");
     const safeId = String(gksId).trim().replace(/\s+/g, "_");
 
@@ -75,10 +75,7 @@ const FirstExamination = () => {
       jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
     };
 
-    html2pdf()
-      .set(opt)
-      .from(element)
-      .save()
+    downloadElementAsPdf(element, opt?.filename || 'report.pdf')
       .then(() => {
         toast.success(
           getTranslation("Download complete!/डाउनलोड पूर्ण!", lang),
@@ -771,11 +768,6 @@ const FirstExamination = () => {
             type="view"
             onClick={() => viewFEFormData(row.first_eval_id)}
             title={getTranslation("View/देखना", lang)}
-          />
-          <TableActionButton
-            type="edit"
-            onClick={() => handleFEindividualEdit(row.first_eval_id)}
-            title={getTranslation("Edit/संपादन करना", lang)}
           />
         </ActionButtonsGroup>
       ),
@@ -1861,7 +1853,7 @@ const FirstExamination = () => {
                   max="100"
                   placeholder="e.g. 98"
                   value={formData.spo2_percentage}
-                  onChange={handleChange}
+                  disabled
                 />
               </div>
             </div>
@@ -1878,7 +1870,7 @@ const FirstExamination = () => {
                   className="form-control"
                   placeholder={getTranslation("Enter patient address... / रोगी का पता दर्ज करें...", lang)}
                   value={formData.location}
-                  onChange={handleChange}
+                  disabled
                 />
               </div>
               <div className="col-md-6">
@@ -1892,7 +1884,7 @@ const FirstExamination = () => {
                   className="form-control"
                   placeholder={getTranslation("Enter patient type... / रोगी का प्रकार दर्ज करें...", lang)}
                   value={formData.addiction}
-                  onChange={handleChange}
+                  disabled
                 />
               </div>
             </div>
@@ -1909,7 +1901,7 @@ const FirstExamination = () => {
                   className="form-control"
                   placeholder={getTranslation("Enter currently using medicine... / वर्तमान में उपयोग की जा रही दवा दर्ज करें...", lang)}
                   value={formData.using_medicine}
-                  onChange={handleChange}
+                  disabled
                 />
               </div>
               <div className="col-md-6">
@@ -1923,7 +1915,7 @@ const FirstExamination = () => {
                   className="form-control"
                   placeholder={getTranslation("Enter any other findings... / कोई अन्य निष्कर्ष दर्ज करें...", lang)}
                   value={formData.other_findings}
-                  onChange={handleChange}
+                  disabled
                 />
               </div>
             </div>

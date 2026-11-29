@@ -71,7 +71,7 @@ import { loadDraft, clearDraft, safeDate } from "../../utils/formDraftManager";
 import ModalActionButtons from "../Common/ModalActionButtons";
 import { validateCompulsoryFields, showApiErrorAlert } from "../../utils/formValidationHelper";
 
-import { printElementAsPdf } from "../../utils/pdfPrintHelper";
+import { printElementAsPdf, downloadElementAsPdf } from "../../utils/pdfPrintHelper";
 
 function FDA() {
 
@@ -369,7 +369,7 @@ function FDA() {
   }, {});
 
   const initialFDAFormData = {
-    addiction: { ...defaultAddictionValues },
+    addiction: {},
     remarks: "",
     prepared_by: "",
     dateOfAssessment: new Date(),
@@ -1058,7 +1058,7 @@ const [FDAReadmissionModal, setFDAReadmissionModal] = useState(false);
       element.classList.add("pdf-scale");
   
       const patientName = viewFDAData?.name || viewFDAData?.patient_name || "Patient";
-      const gksId = viewFDAData?.custom_code || viewFDAData?.gks_id || viewFDAData?.uid || viewFDAData?.user_id || "";
+      const gksId = viewFDAData?.gks_id || viewFDAData?.custom_code || viewFDAData?.uid || viewFDAData?.user_id || "";
       const safeName = String(patientName).trim().replace(/\s+/g, "_");
       const safeId = String(gksId).trim().replace(/\s+/g, "_");
 
@@ -1076,10 +1076,7 @@ const [FDAReadmissionModal, setFDAReadmissionModal] = useState(false);
         jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
       };
   
-      html2pdf()
-        .set(opt)
-        .from(element)
-        .save()
+      downloadElementAsPdf(element, opt?.filename || 'report.pdf')
         .then(() => {
           toast.success("Download complete!");
           element.classList.remove("pdf-scale");
@@ -1690,6 +1687,11 @@ const [FDAReadmissionModal, setFDAReadmissionModal] = useState(false);
         toggler={closeUserViewModal}
         maxWidth="1200px"
       >
+        {FDAEditData && (
+          <div className="px-3 pt-3">
+            <PatientCommonInfo selectedUser={FDAEditData} />
+          </div>
+        )}
         <form noValidate onSubmit={(e) => {
           e.preventDefault();
           handleFDAReadmission();
@@ -2210,6 +2212,11 @@ const [FDAReadmissionModal, setFDAReadmissionModal] = useState(false);
         toggler={closeUserViewModal}
         maxWidth="1200px"
       >
+        {FDAEditData && (
+          <div className="px-3 pt-3">
+            <PatientCommonInfo selectedUser={FDAEditData} />
+          </div>
+        )}
         <form noValidate onSubmit={(e) => {
           e.preventDefault();
           handleFDAindividualAssessment();

@@ -41,7 +41,7 @@ import { loadDraft, clearDraft, safeDate } from "../../utils/formDraftManager";
 import ModalActionButtons from "../Common/ModalActionButtons";
 import { validateCompulsoryFields, showApiErrorAlert } from "../../utils/formValidationHelper";
 import html2pdf from "html2pdf.js";
-import { printElementAsPdf } from "../../utils/pdfPrintHelper";
+import { printElementAsPdf, downloadElementAsPdf } from "../../utils/pdfPrintHelper";
 
 const BASE_URL = "https://gks-yjdc.onrender.com";
 
@@ -120,10 +120,7 @@ function PersonalDetails() {
       html2canvas: { scale: 2, useCORS: true },
       jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
     };
-    html2pdf()
-      .set(opt)
-      .from(element)
-      .save()
+    downloadElementAsPdf(element, opt?.filename || 'report.pdf')
       .then(() => setIsDownloading(false))
       .catch((err) => {
         console.error("PDF download error:", err);

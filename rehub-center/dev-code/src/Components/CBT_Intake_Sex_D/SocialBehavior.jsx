@@ -123,7 +123,7 @@ import { validateCompulsoryFields, showApiErrorAlert } from "../../utils/formVal
 
 import VoiceTextarea from "../VoiceTextarea/VoiceTextarea";
 
-import { printElementAsPdf } from "../../utils/pdfPrintHelper";
+import { printElementAsPdf, downloadElementAsPdf } from "../../utils/pdfPrintHelper";
 
 function SocialBehavior() {
 
@@ -1045,7 +1045,7 @@ const SubmitSocialReadmissionFormHandler = async (e) => {
       element.classList.add("pdf-scale");
   
       const patientName = viewSocailData?.name || viewSocailData?.patient_name || "Patient";
-      const gksId = viewSocailData?.custom_code || viewSocailData?.gks_id || viewSocailData?.uid || viewSocailData?.user_id || "";
+      const gksId = viewSocailData?.gks_id || viewSocailData?.custom_code || viewSocailData?.uid || viewSocailData?.user_id || "";
       const safeName = String(patientName).trim().replace(/\s+/g, "_");
       const safeId = String(gksId).trim().replace(/\s+/g, "_");
 
@@ -1061,10 +1061,7 @@ const SubmitSocialReadmissionFormHandler = async (e) => {
         jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
       };
   
-      html2pdf()
-        .set(opt)
-        .from(element)
-        .save()
+      downloadElementAsPdf(element, opt?.filename || 'report.pdf')
         .then(() => {
           toast.success("Download complete!");
           element.classList.remove("pdf-scale");
@@ -1604,6 +1601,11 @@ const SubmitSocialReadmissionFormHandler = async (e) => {
   toggler={closeAllmodal}
   maxWidth="1200px"
 >
+        {socialBehaviorEditData && (
+          <div className="px-3 pt-3">
+            <PatientCommonInfo selectedUser={socialBehaviorEditData} />
+          </div>
+        )}
   {/* <PatientCommonInfo
     selectedUser={selectedUser}
     labels={{
@@ -1903,6 +1905,11 @@ const SubmitSocialReadmissionFormHandler = async (e) => {
   toggler={closeAllmodal}
   maxWidth="1200px"
 >
+        {SBPrefillData && (
+          <div className="px-3 pt-3">
+            <PatientCommonInfo selectedUser={SBPrefillData} />
+          </div>
+        )}
   {/* <PatientCommonInfo
     selectedUser={selectedUser}
     labels={{

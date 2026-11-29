@@ -50,6 +50,7 @@ import PatientCommonInfo from "../../CustomHook/PatientCommonInfo";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
 import html2pdf from "html2pdf.js";
+import { downloadElementAsPdf } from "../../utils/pdfPrintHelper";
 import { useBranch } from "../../contexts/BranchContext";
 import { Btn, H5, Breadcrumbs, H4 } from "../../AbstractElements";
 import PatientViewHeader from "../Common/PatientViewHeader";
@@ -267,8 +268,7 @@ const GetPFAReports = () => {
       selectedUser?.patient_name ||
       "Patient";
     const gksId =
-      selectedUser?.custom_code ||
-      selectedUser?.gks_id ||
+      selectedUser?.gks_id || selectedUser?.custom_code ||
       selectedUser?.uid ||
       selectedUser?.user_id ||
       selectedUser?.id ||
@@ -288,10 +288,7 @@ const GetPFAReports = () => {
       jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
     };
 
-    html2pdf()
-      .set(opt)
-      .from(element)
-      .save()
+    downloadElementAsPdf(element, opt?.filename || 'report.pdf')
       .then(() => {
         toast.success("Download complete!");
         element.classList.remove("pdf-scale");

@@ -123,7 +123,7 @@ import ModalActionButtons from "../Common/ModalActionButtons";
 import UserDetailsModal from "../Common/UserDetailsModal";
 import { validateCompulsoryFields, showApiErrorAlert } from "../../utils/formValidationHelper";
 import VoiceTextarea from "../VoiceTextarea/VoiceTextarea";
-import { printElementAsPdf } from "../../utils/pdfPrintHelper";
+import { printElementAsPdf, downloadElementAsPdf } from "../../utils/pdfPrintHelper";
 
 function Childhood() {
 
@@ -1138,7 +1138,7 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
     element.classList.add("pdf-scale");
 
     const patientName = viewChildhoodData?.name || viewChildhoodData?.patient_name || "Patient";
-    const gksId = viewChildhoodData?.custom_code || viewChildhoodData?.gks_id || viewChildhoodData?.uid || viewChildhoodData?.user_id || "";
+    const gksId = viewChildhoodData?.gks_id || viewChildhoodData?.custom_code || viewChildhoodData?.uid || viewChildhoodData?.user_id || "";
     const safeName = String(patientName).trim().replace(/\s+/g, "_");
     const safeId = String(gksId).trim().replace(/\s+/g, "_");
 
@@ -1154,10 +1154,7 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
       jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
     };
 
-    html2pdf()
-      .set(opt)
-      .from(element)
-      .save()
+    downloadElementAsPdf(element, opt?.filename || 'report.pdf')
       .then(() => {
         toast.success(getTranslation("Download complete!/डाउनलोड पूर्ण!",lang));
         element.classList.remove("pdf-scale");
@@ -2116,6 +2113,11 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
         toggler={closeAllmodal}
         maxWidth="1200px"
       >
+        {ChildhoodEditData && (
+          <div className="px-3 pt-3">
+            <PatientCommonInfo selectedUser={ChildhoodEditData} />
+          </div>
+        )}
         <div className="row px-3 pt-4 pb-3">
           <form
             className="theme-form"
@@ -2878,6 +2880,11 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
   toggler={closeAllmodal}
   maxWidth="1200px"
 >
+        {ChildhoodPrefillData && (
+          <div className="px-3 pt-3">
+            <PatientCommonInfo selectedUser={ChildhoodPrefillData} />
+          </div>
+        )}
   <div className="row px-3 pt-4 pb-3">
     <form
       className="theme-form"

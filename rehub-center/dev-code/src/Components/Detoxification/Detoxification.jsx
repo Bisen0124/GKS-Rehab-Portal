@@ -29,7 +29,7 @@ import { useBranch } from "../../contexts/BranchContext";
 import { useLang } from "../../contexts/LangContext";
 import { getTranslation } from "../../utils/translator";
 import VoiceTextarea from "../VoiceTextarea/VoiceTextarea";
-import { printElementAsPdf } from "../../utils/pdfPrintHelper";
+import { printElementAsPdf, downloadElementAsPdf } from "../../utils/pdfPrintHelper";
 import PatientViewHeader from "../Common/PatientViewHeader";
 import TableExportButtons from "../Common/TableExportButtons";
 import ModalLoading from "../Common/ModalLoading";
@@ -1592,10 +1592,7 @@ const Detoxification = () => {
       jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
     };
 
-    html2pdf()
-      .set(opt)
-      .from(element)
-      .save()
+    downloadElementAsPdf(element, opt?.filename || 'report.pdf')
       .then(() => {
         toast.success(getTranslation("Download complete! / डाउनलोड पूर्ण!", lang));
         setPdfDownloading(false);
@@ -1698,7 +1695,7 @@ const Detoxification = () => {
             {row.name || row.patient_name || "—"}
           </div>
           <small className="text-muted fw-semibold">
-            {row.custom_code || row.gks_id || (row.phone ? `Ph: ${row.phone}` : "")}
+            {row.gks_id || row.custom_code || (row.phone ? `Ph: ${row.phone}` : "")}
           </small>
         </div>
       ),
@@ -2605,6 +2602,7 @@ const Detoxification = () => {
         <div className="p-3">
           {editData && (
             <Form noValidate onSubmit={handleUpdateAssessmentSubmit}>
+              <PatientCommonInfo selectedUser={editData} />
               <div className="alert alert-light border py-2 px-3 mb-3 d-flex justify-content-between align-items-center">
                 <div>
                   <strong>{getTranslation("Patient:", lang)}</strong> {editData.name || "Patient"} &nbsp;|&nbsp;

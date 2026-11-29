@@ -123,7 +123,7 @@ import { validateCompulsoryFields, showApiErrorAlert } from "../../utils/formVal
 
 import VoiceTextarea from "../VoiceTextarea/VoiceTextarea";
 
-import { printElementAsPdf } from "../../utils/pdfPrintHelper";
+import { printElementAsPdf, downloadElementAsPdf } from "../../utils/pdfPrintHelper";
 
 function Legal() {
   
@@ -1054,7 +1054,7 @@ const SubmitLegalReadmissionFormHandler = async (e) => {
       element.classList.add("pdf-scale");
   
       const patientName = viewLegalData?.name || viewLegalData?.patient_name || "Patient";
-      const gksId = viewLegalData?.custom_code || viewLegalData?.gks_id || viewLegalData?.uid || viewLegalData?.user_id || "";
+      const gksId = viewLegalData?.gks_id || viewLegalData?.custom_code || viewLegalData?.uid || viewLegalData?.user_id || "";
       const safeName = String(patientName).trim().replace(/\s+/g, "_");
       const safeId = String(gksId).trim().replace(/\s+/g, "_");
 
@@ -1070,10 +1070,7 @@ const SubmitLegalReadmissionFormHandler = async (e) => {
         jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
       };
   
-      html2pdf()
-        .set(opt)
-        .from(element)
-        .save()
+      downloadElementAsPdf(element, opt?.filename || 'report.pdf')
         .then(() => {
           toast.success("Download complete!");
           element.classList.remove("pdf-scale");
@@ -1613,6 +1610,11 @@ onChange={handleChange}
   toggler={closeAllmodal}
   maxWidth="1200px"
 >
+        {LegalEditData && (
+          <div className="px-3 pt-3">
+            <PatientCommonInfo selectedUser={LegalEditData} />
+          </div>
+        )}
   {/* <PatientCommonInfo
     selectedUser={selectedUser}
     labels={{
@@ -1943,6 +1945,11 @@ onChange={handleChange}
   toggler={closeAllmodal}
   maxWidth="1200px"
 >
+        {LegalPrefillData && (
+          <div className="px-3 pt-3">
+            <PatientCommonInfo selectedUser={LegalPrefillData} />
+          </div>
+        )}
   {/* <PatientCommonInfo
     selectedUser={selectedUser}
     labels={{

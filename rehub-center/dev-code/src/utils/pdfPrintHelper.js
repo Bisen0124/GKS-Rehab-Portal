@@ -1,12 +1,34 @@
 import html2canvas from "html2canvas";
+import jsPDF from "jspdf";
 
 /**
- * Finds the cleanest (whitest) horizontal row near `targetY` within `+-searchBand`
- * so multi-page canvas slicing avoids cutting right through text or card borders.
+ * Collects DOM-level safe break points (top/bottom edges of cards, table rows, sections)
+ * mapped into html2canvas pixel coordinates, so multi-page slicing breaks BETWEEN
+ * cards/rows instead of cutting text or card headers in half.
  */
-function findCleanBreakY(ctx, width, targetY, totalHeight, searchBand = 90) {
+function collectSafeDomBreaks(element, scaleY) {
+  const rootRect = element.getBoundingClientRect();
+  const candidates = element.querySelectorAll(
+    ".card, .patient-view-header, tr, .pdf-section, .row > [class*='col-']"
+  );
+  const breaks = new Set([0]);
+  candidates.forEach((node) => {
+    const rect = node.getBoundingClientRect();
+    if (rect.height < 8 || rect.width < 20) return;
+    const topPx = Math.round((rect.top - rootRect.top) * scaleY);
+    const bottomPx = Math.round((rect.bottom - rootRect.top) * scaleY);
+    if (topPx > 20) breaks.add(topPx);
+    if (bottomPx > 20) breaks.add(bottomPx);
+  });
+  return Array.from(breaks).sort((a, b) => a - b);
+}
+
+/**
+ * Fallback whitespace-row scanner when no DOM break falls within the target band.
+ */
+function findCleanBreakY(ctx, width, targetY, totalHeight, searchBand = 120) {
   const minY = Math.max(20, Math.floor(targetY - searchBand));
-  const maxY = Math.min(totalHeight - 1, Math.floor(targetY + 12));
+  const maxY = Math.min(totalHeight - 1, Math.floor(targetY + 8));
   if (minY >= maxY) return Math.min(targetY, totalHeight);
 
   const sampleHeight = maxY - minY + 1;
@@ -14,9 +36,8 @@ function findCleanBreakY(ctx, width, targetY, totalHeight, searchBand = 90) {
 
   let bestY = targetY;
   let bestScore = -1;
-
-  // Sample every 4th pixel horizontally for speed while staying accurate
   const stepX = 4;
+
   for (let row = 0; row < sampleHeight; row++) {
     let whitePixels = 0;
     let totalSampled = 0;
@@ -26,14 +47,13 @@ function findCleanBreakY(ctx, width, targetY, totalHeight, searchBand = 90) {
       const r = imgData[idx];
       const g = imgData[idx + 1];
       const b = imgData[idx + 2];
-      if (r >= 245 && g >= 245 && b >= 245) {
+      if (r >= 242 && g >= 242 && b >= 242) {
         whitePixels++;
       }
       totalSampled++;
     }
     const whiteness = totalSampled > 0 ? whitePixels / totalSampled : 0;
-    // Slight preference for rows closer to targetY when whiteness ties
-    const distPenalty = Math.abs(minY + row - targetY) * 0.0002;
+    const distPenalty = Math.abs(minY + row - targetY) * 0.00015;
     const score = whiteness - distPenalty;
     if (score > bestScore) {
       bestScore = score;
@@ -45,19 +65,13 @@ function findCleanBreakY(ctx, width, targetY, totalHeight, searchBand = 90) {
 }
 
 /**
- * Prints any DOM ref element so that the Print Preview matches Download PDF identically:
- * - Captures full desktop layout via html2canvas (preventing Bootstrap print mobile-collapse).
- * - Preserves all colors, cards, badges & styling regardless of browser "Background graphics" toggle.
- * - Fits comfortably onto 1 A4 page when near-single-page (<= 1.25x A4 height), or slices cleanly across A4 pages.
- * - Removes ugly browser URL/date headers via @page { margin: 0 }.
+ * Captures `element` at crisp 2x resolution and slices it into clean A4 page JPEGs
+ * that never slice through card headers or text lines.
  */
-export async function printElementAsPdf(element, options = {}) {
-  if (!element) return;
-
+async function captureElementAsA4Pages(element, options = {}) {
   const {
-    title = document.title || "GKS Rehab Portal Report",
-    marginMm = 10,
-    singlePageFitThreshold = 1.25,
+    marginMm = 8,
+    singlePageFitThreshold = 1.18,
   } = options;
 
   const hadPdfScale = element.classList.contains("pdf-scale");
@@ -66,14 +80,28 @@ export async function printElementAsPdf(element, options = {}) {
   }
 
   let canvas;
+  let domBreaks = [];
   try {
+    const origRect = element.getBoundingClientRect();
     canvas = await html2canvas(element, {
       scale: 2,
       useCORS: true,
-      scrollY: 0,
+      allowTaint: false,
+      scrollY: -window.scrollY,
+      scrollX: 0,
       backgroundColor: "#ffffff",
       logging: false,
+      ignoreElements: (el) => {
+        if (!el) return false;
+        if (el.getAttribute && el.getAttribute("data-html2canvas-ignore") === "true") return true;
+        if (el.classList && el.classList.contains("no-print")) return true;
+        if (el.tagName === "BUTTON") return true;
+        if (el.tagName === "A" && el.classList && el.classList.contains("btn")) return true;
+        return false;
+      },
     });
+    const scaleY = origRect.height > 0 ? canvas.height / origRect.height : 2;
+    domBreaks = collectSafeDomBreaks(element, scaleY);
   } finally {
     if (!hadPdfScale) {
       element.classList.remove("pdf-scale");
@@ -93,10 +121,12 @@ export async function printElementAsPdf(element, options = {}) {
   const pageImages = [];
 
   if (canvasHeight <= singlePageHeightPx * singlePageFitThreshold) {
-    // Fit cleanly on a single A4 page (matches compact Download PDF look, zero spill onto page 2)
-    pageImages.push(canvas.toDataURL("image/jpeg", 0.96));
+    pageImages.push({
+      dataUrl: canvas.toDataURL("image/jpeg", 0.96),
+      widthPx: canvasWidth,
+      heightPx: canvasHeight,
+    });
   } else {
-    // Slice cleanly across proper A4 pages at whitespace boundaries
     const fullCtx = canvas.getContext("2d", { willReadFrequently: true });
     let currentY = 0;
 
@@ -104,12 +134,30 @@ export async function printElementAsPdf(element, options = {}) {
       const remaining = canvasHeight - currentY;
       let sliceHeight;
 
-      if (remaining <= singlePageHeightPx * 1.05) {
+      if (remaining <= singlePageHeightPx * 1.03) {
         sliceHeight = remaining;
       } else {
         const idealEndY = currentY + singlePageHeightPx;
-        const cleanEndY = findCleanBreakY(fullCtx, canvasWidth, idealEndY, canvasHeight, 100);
-        sliceHeight = Math.max(Math.floor(singlePageHeightPx * 0.5), cleanEndY - currentY);
+        const minAllowedY = currentY + Math.floor(singlePageHeightPx * 0.45);
+
+        // Prefer a clean DOM element boundary (card/row edge) just above idealEndY
+        let chosenEndY = null;
+        for (let i = domBreaks.length - 1; i >= 0; i--) {
+          const b = domBreaks[i];
+          if (b <= idealEndY && b >= minAllowedY) {
+            chosenEndY = b;
+            break;
+          }
+        }
+
+        if (chosenEndY === null) {
+          chosenEndY = findCleanBreakY(fullCtx, canvasWidth, idealEndY, canvasHeight, 140);
+        }
+
+        sliceHeight = Math.max(Math.floor(singlePageHeightPx * 0.35), chosenEndY - currentY);
+        if (currentY + sliceHeight > canvasHeight) {
+          sliceHeight = canvasHeight - currentY;
+        }
       }
 
       const sliceCanvas = document.createElement("canvas");
@@ -130,21 +178,82 @@ export async function printElementAsPdf(element, options = {}) {
         sliceHeight
       );
 
-      pageImages.push(sliceCanvas.toDataURL("image/jpeg", 0.96));
+      pageImages.push({
+        dataUrl: sliceCanvas.toDataURL("image/jpeg", 0.96),
+        widthPx: canvasWidth,
+        heightPx: sliceHeight,
+      });
       currentY += sliceHeight;
     }
   }
+
+  return { pageImages, marginMm, pageWidthMm, pageHeightMm, printableWidthMm, printableHeightMm };
+}
+
+/**
+ * Downloads any DOM ref element as a clean, multi-page A4 PDF without slicing through
+ * card headers or text lines.
+ */
+export async function downloadElementAsPdf(element, filename = "report.pdf", options = {}) {
+  if (!element) return;
+
+  const {
+    pageImages,
+    marginMm,
+    printableWidthMm,
+    printableHeightMm,
+  } = await captureElementAsA4Pages(element, options);
+
+  const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+
+  pageImages.forEach((page, index) => {
+    if (index > 0) {
+      pdf.addPage();
+    }
+    const aspect = page.heightPx / page.widthPx;
+    let drawW = printableWidthMm;
+    let drawH = drawW * aspect;
+
+    if (drawH > printableHeightMm) {
+      drawH = printableHeightMm;
+      drawW = drawH / aspect;
+    }
+
+    const offsetX = marginMm + (printableWidthMm - drawW) / 2;
+    pdf.addImage(page.dataUrl, "JPEG", offsetX, marginMm, drawW, drawH, undefined, "FAST");
+  });
+
+  pdf.save(filename.endsWith(".pdf") ? filename : `${filename}.pdf`);
+}
+
+/**
+ * Prints any DOM ref element cleanly across A4 pages with zero blank pages
+ * (renders into an off-screen full-size A4 iframe and awaits image decoding before print()).
+ */
+export async function printElementAsPdf(element, options = {}) {
+  if (!element) return;
+
+  const { title = document.title || "GKS Rehab Portal Report" } = options;
+  const {
+    pageImages,
+    marginMm,
+    printableWidthMm,
+    printableHeightMm,
+  } = await captureElementAsA4Pages(element, options);
 
   const safeTitle = String(title).replace(/[<>&"]/g, "");
 
   return new Promise((resolve) => {
     const iframe = document.createElement("iframe");
+    // Keep full A4 dimensions off-screen (NOT 0x0) so Chrome/Windows paints all images before print preview
     iframe.style.position = "fixed";
-    iframe.style.right = "0";
-    iframe.style.bottom = "0";
-    iframe.style.width = "0";
-    iframe.style.height = "0";
+    iframe.style.left = "-10000px";
+    iframe.style.top = "0";
+    iframe.style.width = "210mm";
+    iframe.style.height = "297mm";
     iframe.style.border = "0";
+    iframe.style.opacity = "0.01";
+    iframe.style.pointerEvents = "none";
     iframe.setAttribute("aria-hidden", "true");
     document.body.appendChild(iframe);
 
@@ -200,7 +309,7 @@ export async function printElementAsPdf(element, options = {}) {
 </head>
 <body>
   ${pageImages
-    .map((src) => `<div class="print-pdf-page"><img src="${src}" alt="Report Page" /></div>`)
+    .map((p) => `<div class="print-pdf-page"><img src="${p.dataUrl}" alt="Report Page" /></div>`)
     .join("")}
 </body>
 </html>`);
@@ -216,7 +325,6 @@ export async function printElementAsPdf(element, options = {}) {
     };
 
     const imgs = Array.from(doc.querySelectorAll("img"));
-    let loadedCount = 0;
     let printTriggered = false;
 
     const triggerPrint = () => {
@@ -227,37 +335,26 @@ export async function printElementAsPdf(element, options = {}) {
           iframe.contentWindow.focus();
           iframe.contentWindow.onafterprint = cleanup;
           iframe.contentWindow.print();
-          // Fallback cleanup if onafterprint does not fire
           setTimeout(cleanup, 60000);
         } catch (err) {
           console.error("Print trigger error:", err);
           cleanup();
         }
-      }, 120);
+      }, 200);
     };
 
-    if (imgs.length === 0) {
-      triggerPrint();
-      return;
-    }
+    Promise.all(
+      imgs.map((img) =>
+        typeof img.decode === "function"
+          ? img.decode().catch(() => {})
+          : new Promise((res) => {
+              if (img.complete) return res();
+              img.onload = res;
+              img.onerror = res;
+            })
+      )
+    ).then(triggerPrint);
 
-    imgs.forEach((img) => {
-      if (img.complete) {
-        loadedCount++;
-        if (loadedCount === imgs.length) triggerPrint();
-      } else {
-        img.onload = () => {
-          loadedCount++;
-          if (loadedCount === imgs.length) triggerPrint();
-        };
-        img.onerror = () => {
-          loadedCount++;
-          if (loadedCount === imgs.length) triggerPrint();
-        };
-      }
-    });
-
-    // Safety fallback in case onload events already fired
-    setTimeout(triggerPrint, 800);
+    setTimeout(triggerPrint, 1200);
   });
 }

@@ -21,7 +21,7 @@ import { ActionButtonsGroup, TableActionButton } from "../Common/Component/Actio
 import DataTable from "react-data-table-component";
 import Swal from "sweetalert2";
 import html2pdf from "html2pdf.js";
-import { printElementAsPdf } from "../../utils/pdfPrintHelper";
+import { printElementAsPdf, downloadElementAsPdf } from "../../utils/pdfPrintHelper";
 
 // Custom Hooks & Contexts
 import PatientCommonInfo from "../../CustomHook/PatientCommonInfo";
@@ -924,10 +924,7 @@ function DischargeFollowUp() {
       html2canvas: { scale: 2, useCORS: true },
       jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
     };
-    html2pdf()
-      .set(opt)
-      .from(element)
-      .save()
+    downloadElementAsPdf(element, opt?.filename || 'report.pdf')
       .then(() => setIsDownloadingPdf(false))
       .catch((err) => {
         console.error("PDF download error:", err);

@@ -60,7 +60,7 @@ import { pickCleanText, isGarbledQuestionMarks } from "../../utils/unicodeHelper
 
 import VoiceTextarea from "../VoiceTextarea/VoiceTextarea";
 
-import { printElementAsPdf } from "../../utils/pdfPrintHelper";
+import { printElementAsPdf, downloadElementAsPdf } from "../../utils/pdfPrintHelper";
 
 function Register() {
 
@@ -3998,7 +3998,7 @@ function Register() {
       element.classList.add("pdf-scale");
   
       const patientName = selectedUser?.name || selectedUser?.patient_name || "Patient";
-      const gksId = selectedUser?.custom_code || selectedUser?.gks_id || selectedUser?.uid || selectedUser?.user_id || "";
+      const gksId = selectedUser?.gks_id || selectedUser?.custom_code || selectedUser?.uid || selectedUser?.user_id || "";
       const safeName = String(patientName).trim().replace(/\s+/g, "_");
       const safeId = String(gksId).trim().replace(/\s+/g, "_");
 
@@ -4014,10 +4014,7 @@ function Register() {
         jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
       };
   
-      html2pdf()
-        .set(opt)
-        .from(element)
-        .save()
+      downloadElementAsPdf(element, opt?.filename || 'report.pdf')
         .then(() => {
           toast.success(getTranslation("Download complete!/डाउनलोड पूर्ण!",lang));
           element.classList.remove("pdf-scale");

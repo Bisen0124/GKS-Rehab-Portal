@@ -6,7 +6,7 @@ import { useBranch } from "../../contexts/BranchContext";
 import { useLang } from "../../contexts/LangContext";
 import { getTranslation } from "../../utils/translator";
 import html2pdf from "html2pdf.js";
-import { printElementAsPdf } from "../../utils/pdfPrintHelper";
+import { printElementAsPdf, downloadElementAsPdf } from "../../utils/pdfPrintHelper";
 import { toast } from "react-toastify";
 import ModalActionButtons from "./ModalActionButtons";
 import { pickCleanText } from "../../utils/unicodeHelper";
@@ -475,7 +475,7 @@ const UserDetailsModal = ({ isOpen, userId, user: propUser, toggler, toggle, onC
     setIsDownloading(true);
 
     const patientName = selectedUser?.name || selectedUser?.patient_name || "Patient";
-    const gksId = selectedUser?.custom_code || selectedUser?.gks_id || selectedUser?.uid || selectedUser?.user_id || selectedUser?.id || "";
+    const gksId = selectedUser?.gks_id || selectedUser?.custom_code || selectedUser?.uid || selectedUser?.user_id || selectedUser?.id || "";
     const safeName = String(patientName).trim().replace(/\s+/g, "_");
     const safeId = String(gksId).trim().replace(/\s+/g, "_");
 
@@ -487,10 +487,7 @@ const UserDetailsModal = ({ isOpen, userId, user: propUser, toggler, toggle, onC
       jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
     };
 
-    html2pdf()
-      .set(opt)
-      .from(element)
-      .save()
+    downloadElementAsPdf(element, opt?.filename || 'report.pdf')
       .then(() => {
         toast.success(getTranslation("Download complete!/डाउनलोड पूर्ण!", lang));
         setTimeout(() => {
@@ -913,7 +910,10 @@ const UserDetailsModal = ({ isOpen, userId, user: propUser, toggler, toggle, onC
                                       </div>
                                     </div>
                                   </div>
-                                  <div className="d-flex align-items-center gap-2 flex-shrink-0">
+                                  <div
+                                    className="d-flex align-items-center gap-2 flex-shrink-0 no-print"
+                                    data-html2canvas-ignore="true"
+                                  >
                                     <a
                                       href={fileItem.url}
                                       target="_blank"

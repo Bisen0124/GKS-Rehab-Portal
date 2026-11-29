@@ -51,7 +51,7 @@ import ModalActionButtons from "../Common/ModalActionButtons";
 import { validateCompulsoryFields, showApiErrorAlert } from "../../utils/formValidationHelper";
 
 import VoiceTextarea from "../VoiceTextarea/VoiceTextarea";
-import { printElementAsPdf } from "../../utils/pdfPrintHelper";
+import { printElementAsPdf, downloadElementAsPdf } from "../../utils/pdfPrintHelper";
 
 const attitudeOptions = [
   "Cooperative / सहयोगी",
@@ -1436,7 +1436,7 @@ const handlePBReadmissionFormSubmit = async (e) => {
       element.classList.add("pdf-scale");
   
       const patientName = viewPBData?.name || viewPBData?.patient_name || "Patient";
-      const gksId = viewPBData?.custom_code || viewPBData?.gks_id || viewPBData?.uid || viewPBData?.user_id || "";
+      const gksId = viewPBData?.gks_id || viewPBData?.custom_code || viewPBData?.uid || viewPBData?.user_id || "";
       const safeName = String(patientName).trim().replace(/\s+/g, "_");
       const safeId = String(gksId).trim().replace(/\s+/g, "_");
 
@@ -1452,10 +1452,7 @@ const handlePBReadmissionFormSubmit = async (e) => {
         jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
       };
   
-      html2pdf()
-        .set(opt)
-        .from(element)
-        .save()
+      downloadElementAsPdf(element, opt?.filename || 'report.pdf')
         .then(() => {
           toast.success("Download complete!");
           element.classList.remove("pdf-scale");
@@ -2174,6 +2171,11 @@ const handlePBReadmissionFormSubmit = async (e) => {
   toggler={closeAllmodal}
   maxWidth="1200px"
 >
+        {PBEditData && (
+          <div className="px-3 pt-3">
+            <PatientCommonInfo selectedUser={PBEditData} />
+          </div>
+        )}
   {/* <PatientCommonInfo
     selectedUser={selectedUser}
     labels={{
@@ -2585,6 +2587,11 @@ const handlePBReadmissionFormSubmit = async (e) => {
   toggler={closeAllmodal}
   maxWidth="1200px"
 >
+        {PBPrefillData && (
+          <div className="px-3 pt-3">
+            <PatientCommonInfo selectedUser={PBPrefillData} />
+          </div>
+        )}
   {/* <PatientCommonInfo
     selectedUser={selectedUser}
     labels={{

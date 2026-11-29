@@ -122,7 +122,7 @@ import ModalActionButtons from "../Common/ModalActionButtons";
 import UserDetailsModal from "../Common/UserDetailsModal";
 import { validateCompulsoryFields, showApiErrorAlert } from "../../utils/formValidationHelper";
 import VoiceTextarea from "../VoiceTextarea/VoiceTextarea";
-import { printElementAsPdf } from "../../utils/pdfPrintHelper";
+import { printElementAsPdf, downloadElementAsPdf } from "../../utils/pdfPrintHelper";
 
 function CBT() {
 
@@ -155,7 +155,7 @@ function CBT() {
           element.classList.add("pdf-scale");
       
           const patientName = viewCBTData?.name || viewCBTData?.patient_name || "Patient";
-          const gksId = viewCBTData?.custom_code || viewCBTData?.gks_id || viewCBTData?.uid || viewCBTData?.user_id || "";
+          const gksId = viewCBTData?.gks_id || viewCBTData?.custom_code || viewCBTData?.uid || viewCBTData?.user_id || "";
           const safeName = String(patientName).trim().replace(/\s+/g, "_");
           const safeId = String(gksId).trim().replace(/\s+/g, "_");
 
@@ -171,10 +171,7 @@ function CBT() {
             jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
           };
       
-          html2pdf()
-            .set(opt)
-            .from(element)
-            .save()
+          downloadElementAsPdf(element, opt?.filename || 'report.pdf')
             .then(() => {
               toast.success("Download complete!");
               element.classList.remove("pdf-scale");
@@ -1468,6 +1465,11 @@ const token = localStorage.getItem("Authorization");
         toggler={closePFAModal}
         maxWidth="1200px"
       >
+        {CBTpreefillData && (
+          <div className="px-3 pt-3">
+            <PatientCommonInfo selectedUser={CBTpreefillData} />
+          </div>
+        )}
 
         <div className="cbt__wrapper">
         {CBTpreefillData && (
@@ -1811,6 +1813,11 @@ const token = localStorage.getItem("Authorization");
         toggler={closePFAModal}
         maxWidth="1200px"
       >
+        {CBTindividuallUpdateData && (
+          <div className="px-3 pt-3">
+            <PatientCommonInfo selectedUser={CBTindividuallUpdateData} />
+          </div>
+        )}
 
         <div className="cbt__wrapper">
         {CBTindividuallUpdateData && (

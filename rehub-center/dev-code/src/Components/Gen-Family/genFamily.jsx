@@ -183,11 +183,12 @@ import { getTranslation } from "../../utils/translator";
 import VoiceTextarea from "../VoiceTextarea/VoiceTextarea";
 
 import UserDetailsModal from "../Common/UserDetailsModal";
+import { FullGksIdText } from "../Common/PatientViewHeader";
 import ModalLoading from "../Common/ModalLoading";
 import TableExportButtons from "../Common/TableExportButtons";
 import { SaveDraftButton, DraftNoticeBanner } from "../Common/SaveDraftButton";
 import { loadDraft, clearDraft, safeDate } from "../../utils/formDraftManager";
-import { printElementAsPdf } from "../../utils/pdfPrintHelper";
+import { printElementAsPdf, downloadElementAsPdf } from "../../utils/pdfPrintHelper";
 import ModalActionButtons from "../Common/ModalActionButtons";
 import { validateCompulsoryFields, showApiErrorAlert } from "../../utils/formValidationHelper";
 
@@ -246,10 +247,7 @@ function GenFamily() {
         jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
       };
   
-      html2pdf()
-        .set(opt)
-        .from(element)
-        .save()
+      downloadElementAsPdf(element, opt?.filename || 'report.pdf')
         .then(() => {
           toast.success("Download complete!");
           element.classList.remove("pdf-scale");
@@ -1551,6 +1549,124 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
     { value: "Other", label: "Other / अन्य" },
   ];
 
+  const BIRTH_CONDITION_OPTIONS = [
+    { value: "Normal", label: "Normal / नॉर्मल" },
+    { value: "Cesarean", label: "Cesarean / सिजेरियन" },
+    { value: "Pre Mature", label: "Pre Mature / प्रीमैच्योर" },
+  ];
+
+  const renderBirthConditionsField = (currentVal, onChangeVal, idPrefix = "create") => {
+    const selectedVals = String(currentVal || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const toggleOption = (optVal, checked) => {
+      const next = checked
+        ? Array.from(new Set([...selectedVals, optVal]))
+        : selectedVals.filter((x) => x.toLowerCase() !== optVal.toLowerCase());
+      onChangeVal(next.join(", "));
+    };
+
+    const selectedLabels = selectedVals.map((val) => {
+      const match = BIRTH_CONDITION_OPTIONS.find(
+        (o) => o.value.toLowerCase() === val.toLowerCase()
+      );
+      return match ? getTranslation(match.label, lang) : val;
+    });
+
+    return (
+      <div className="mb-3">
+        <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+          <Label className="mb-0 fw-semibold">{getTranslation(birthConditions, lang)}</Label>
+          <span
+            style={{
+              fontSize: "11.5px",
+              fontWeight: 600,
+              padding: "3px 10px",
+              borderRadius: "999px",
+              backgroundColor: selectedVals.length > 0 ? "#24695c" : "#64748b",
+              color: "#ffffff",
+            }}
+          >
+            {selectedVals.length} {getTranslation("Selected / चयनित", lang)}
+          </span>
+        </div>
+
+        <div
+          className="p-3 rounded-3 border"
+          style={{ backgroundColor: "#f8fafc", borderColor: "#e2e8f0" }}
+        >
+          <div className="d-flex flex-wrap gap-2">
+            {BIRTH_CONDITION_OPTIONS.map((opt, idx) => {
+              const inputId = `${idPrefix}-birth-${idx}`;
+              const isChecked = selectedVals.some(
+                (x) => x.toLowerCase() === opt.value.toLowerCase()
+              );
+              return (
+                <div
+                  key={opt.value}
+                  className="d-inline-flex align-items-center"
+                  style={{
+                    gap: "8px",
+                    backgroundColor: isChecked ? "#ecfdf5" : "#ffffff",
+                    border: isChecked ? "1px solid #24695c" : "1px solid #cbd5e1",
+                    borderRadius: "8px",
+                    padding: "6px 10px",
+                    minHeight: "34px",
+                    lineHeight: 1.2,
+                  }}
+                >
+                  <Input
+                    id={inputId}
+                    type="checkbox"
+                    className="form-check-input m-0"
+                    style={{ width: "16px", height: "16px", margin: 0, flexShrink: 0, cursor: "pointer" }}
+                    checked={isChecked}
+                    onChange={(e) => toggleOption(opt.value, e.target.checked)}
+                  />
+                  <Label
+                    htmlFor={inputId}
+                    className="m-0"
+                    style={{
+                      fontWeight: isChecked ? "600" : "500",
+                      color: isChecked ? "#14532d" : "#334155",
+                      fontSize: "13px",
+                      lineHeight: 1.2,
+                      margin: 0,
+                      cursor: "pointer",
+                      userSelect: "none",
+                    }}
+                  >
+                    {getTranslation(opt.label, lang)}
+                  </Label>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="mt-3">
+            <Input
+              type="text"
+              readOnly
+              value={
+                selectedLabels.length > 0
+                  ? `(${selectedLabels.length} ${getTranslation("Selected / चयनित", lang)}) ${selectedLabels.join(", ")}`
+                  : ""
+              }
+              placeholder={getTranslation(
+                "Selected birth condition(s) will appear here... / चयनित जन्म की स्थिति यहाँ दिखेगी...",
+                lang
+              )}
+              className="form-control bg-white fw-semibold"
+              style={{ borderRadius: "8px", height: "38px" }}
+            />
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   const buildSourceOtherTextForApi = (dataObj = {}) => {
     const parts = [];
     if (dataObj.source_self_earnings === "Yes") {
@@ -2305,8 +2421,7 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
         ...buildFreeTimePayload(formData.social_behavior.with_whom_spend_time),
         number_of_friends: formData.social_behavior.number_of_friends,
         friends_social_status: "NA",
-        substance_dependent_friends:
-          formData.social_behavior.substance_dependent_friends,
+        substance_dependent_friends: formData.social_behavior.substance_dependent_friends || "NA",
         well_wisher_person: formData.social_behavior.well_wisher_person,
       },
 
@@ -2970,7 +3085,7 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
         ...buildFreeTimePayload(GenfamiltEditData.with_whom_spend_time),
         number_of_friends: GenfamiltEditData.number_of_friends,
         friends_social_status: "NA",
-        substance_dependent_friends: GenfamiltEditData.substance_dependent_friends,
+        substance_dependent_friends: GenfamiltEditData.substance_dependent_friends || "NA",
         well_wisher_person: GenfamiltEditData.well_wisher_person,
       },
 
@@ -3515,7 +3630,7 @@ console.log(latestGenFamilyData.substance_use_dependency)
         ...buildFreeTimePayload(GenfamiltEditData.with_whom_spend_time),
         number_of_friends: GenfamiltEditData.number_of_friends,
         friends_social_status: "NA",
-        substance_dependent_friends: GenfamiltEditData.substance_dependent_friends,
+        substance_dependent_friends: GenfamiltEditData.substance_dependent_friends || "NA",
         well_wisher_person: GenfamiltEditData.well_wisher_person,
       },
 
@@ -4047,8 +4162,16 @@ console.log(latestGenFamilyData.substance_use_dependency)
 
             {/*Chief Complaint*/}
             <div className="cheif__complaint">
+              <div className="col-md-12 mt-3 mb-3">
+                <VoiceTextarea
+                  label={<Translated text={getTranslation(ChiefComplaint, lang)} />}
+                  className="form-control"
+                  name="chief_complaints"
+                  value={formData.chief_complaints}
+                  onChange={handleChange}
+                />
+              </div>
               <div className="table-responsive">
-                <h5 className="mt-3 mb-3">{getTranslation(ChiefComplaint,lang)}</h5>
 
                 <Table bordered>
                   <thead>
@@ -4618,12 +4741,12 @@ console.log(latestGenFamilyData.substance_use_dependency)
                     <thead>
                       <tr>
                       <th>{getTranslation("Mother Side/मातृ पक्ष",lang)}</th>
-                          <th>{getTranslation("Alcohol/शराब",lang)}</th>
-                          <th>{getTranslation("Drug/दवाई",lang)}</th>
+                          <th>{getTranslation("NA/NA",lang)}</th>
+                          <th>{getTranslation("Substance/पदार्थ",lang)}</th>
                           <th>{getTranslation("Psych/साइक",lang)}</th>
                           <th>{getTranslation("Father Side/पिता पक्ष",lang)}</th>
-                          <th>{getTranslation("Alcohol/शराब",lang)}</th>
-                          <th>{getTranslation("Drug/दवाई",lang)}</th>
+                          <th>{getTranslation("NA/NA",lang)}</th>
+                          <th>{getTranslation("Substance/पदार्थ",lang)}</th>
                           <th>{getTranslation("Psych/साइक",lang)}</th>
                       </tr>
                     </thead>
@@ -5430,27 +5553,18 @@ console.log(latestGenFamilyData.substance_use_dependency)
               <H5 className="mt-3 mb-3">{getTranslation(childhood,lang)}</H5>
               <div className="col-md-12">
                 <FormGroup className="mb-0">
-                  <Label>{getTranslation(birthConditions,lang)}</Label>
-                  {/* <Input
-                    type="textarea"
-                    className="form-control"
-                    rows="3"
-                    name="birth_conditions"
-                    value={formData.childhood_history.birth_conditions}
-                    onChange={childhoodHandleChange}
-                  /> */}
-                  <select
-  className="form-control"
-  name="birth_conditions"
-  value={formData.childhood_history.birth_conditions}
-  onChange={childhoodHandleChange}
->
-  <option value="">{getTranslation("Select / चुनें", lang)}</option>
-
-  <option value="Normal">{getTranslation("Normal / नॉर्मल", lang)}</option>
-  <option value="Cesarean">{getTranslation("Cesarean / सिजेरियन", lang)}</option>
-  <option value="Pre Mature">{getTranslation("Pre Mature / प्रीमैच्योर", lang)}</option>
-</select>
+                  {renderBirthConditionsField(
+                    formData.childhood_history.birth_conditions,
+                    (val) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        childhood_history: {
+                          ...prev.childhood_history,
+                          birth_conditions: val,
+                        },
+                      })),
+                    "create"
+                  )}
 
 
 {/* <VoiceTextarea
@@ -5985,28 +6099,7 @@ console.log(latestGenFamilyData.substance_use_dependency)
                 </FormGroup>
               </div>
 
-              <div className="col-md-12">
-                <FormGroup className="mb-0">
-                  {/* <Label>{getTranslation(howMuchDependent,lang)}</Label>
-                  <Input
-                    type="textarea"
-                    className="form-control"
-                    rows="3"
-                    name="substance_dependent_friends"
-                    value={formData.social_behavior.substance_dependent_friends}
-                    onChange={socialBehaviorHandler}
-                  /> */}
-
-<VoiceTextarea
-  label={<Translated text={getTranslation(howMuchDependent,lang)} />}
-  className="form-control"
-  name="substance_dependent_friends"
-  value={formData.social_behavior.substance_dependent_friends}
-  onChange={socialBehaviorHandler}
-/>
-
-                </FormGroup>
-              </div>
+              
 
               <div className="col-md-12">
                 <FormGroup className="mb-0">
@@ -6550,7 +6643,7 @@ console.log(latestGenFamilyData.substance_use_dependency)
               {(() => {
                 const genFamObj = viewgenData.gen_family || viewgenData;
                 const patientName = genFamObj.name || genFamObj.patient_name || viewgenData.name || "Patient";
-                const gksId = genFamObj.custom_code || genFamObj.gks_id || genFamObj.uid || viewgenData.custom_code || viewgenData.gks_id || viewgenData.uid || genFamObj.user_id || viewgenData.user_id || "";
+                const gksId = genFamObj.gks_id || viewgenData.gks_id || genFamObj.custom_code || viewgenData.custom_code || genFamObj.uid || viewgenData.uid || genFamObj.user_id || viewgenData.user_id || "";
                 const profilePic = genFamObj.profile_pic || genFamObj.profile_image || viewgenData.profile_pic || viewgenData.profile_image || "";
                 const initial = typeof patientName === "string" && patientName.trim() ? patientName.trim().charAt(0).toUpperCase() : "P";
 
@@ -6618,7 +6711,7 @@ console.log(latestGenFamilyData.substance_use_dependency)
                                   letterSpacing: "0.4px",
                                 }}
                               >
-                                GKS ID: {gksId}
+                                GKS ID: <FullGksIdText data={viewgenData} fallback={gksId} />
                               </Badge>
                             )}
                           </div>
@@ -6875,6 +6968,11 @@ console.log(latestGenFamilyData.substance_use_dependency)
         toggler={closeGenFamily}
         maxWidth="1200px"
       >
+        {GenfamiltEditData && (
+          <div className="px-3 pt-3">
+            <PatientCommonInfo selectedUser={GenfamiltEditData} />
+          </div>
+        )}
         {GenfamiltEditData ? (
           <form className="theme-form" noValidate onSubmit={(e) => {
             e.preventDefault();
@@ -7384,8 +7482,21 @@ console.log(latestGenFamilyData.substance_use_dependency)
 
               {/*Chief Complaint*/}
               <div className="cheif__complaint">
+                <div className="col-md-12 mt-3 mb-3">
+                  <VoiceTextarea
+                    label={<Translated text={getTranslation(ChiefComplaint, lang)} />}
+                    className="form-control"
+                    name="chief_complaints"
+                    value={GenfamiltEditData.chief_complaints || ""}
+                    onChange={(e) =>
+                      setGenfamilyEditData({
+                        ...GenfamiltEditData,
+                        chief_complaints: e.target.value,
+                      })
+                    }
+                  />
+                </div>
                 <div className="table-responsive">
-                  <h5 className="mt-3 mb-3">{getTranslation(ChiefComplaint,lang)}</h5>
 
                   <Table bordered>
                     <thead>
@@ -8136,12 +8247,12 @@ console.log(latestGenFamilyData.substance_use_dependency)
                       <thead>
                         <tr>
                         <th>{getTranslation("Mother Side/मातृ पक्ष",lang)}</th>
-                          <th>{getTranslation("Alcohol/शराब",lang)}</th>
-                          <th>{getTranslation("Drug/दवाई",lang)}</th>
+                          <th>{getTranslation("NA/NA",lang)}</th>
+                          <th>{getTranslation("Substance/पदार्थ",lang)}</th>
                           <th>{getTranslation("Psych/साइक",lang)}</th>
                           <th>{getTranslation("Father Side/पिता पक्ष",lang)}</th>
-                          <th>{getTranslation("Alcohol/शराब",lang)}</th>
-                          <th>{getTranslation("Drug/दवाई",lang)}</th>
+                          <th>{getTranslation("NA/NA",lang)}</th>
+                          <th>{getTranslation("Substance/पदार्थ",lang)}</th>
                           <th>{getTranslation("Psych/साइक",lang)}</th>
                         </tr>
                       </thead>
@@ -8937,37 +9048,15 @@ console.log(latestGenFamilyData.substance_use_dependency)
                 <H5 className="mt-3 mb-3">{getTranslation(childhood,lang)}</H5>
                 <div className="col-md-12">
                   <FormGroup className="mb-0">
-                    <Label>{getTranslation(birthConditions,lang)}</Label>
-                    {/* <Input
-                      type="textarea"
-                      className="form-control"
-                      rows="3"
-                      name="birth_conditions"
-                      value={GenfamiltEditData.birth_conditions}
-                      onChange={(e) =>
-                        setGenfamilyEditData({
-                          ...GenfamiltEditData,
-                          birth_conditions: e.target.value,
-                        })
-                      }
-                    /> */}
-                    <select
-  className="form-control"
-  name="birth_conditions"
-  value={GenfamiltEditData.birth_conditions}
-  onChange={(e) =>
-    setGenfamilyEditData({
-      ...GenfamiltEditData,
-      birth_conditions: e.target.value,
-    })
-  }
->
-  <option value="">{getTranslation("Select / चुनें", lang)}</option>
-
-  <option value="Normal">{getTranslation("Normal / नॉर्मल", lang)}</option>
-  <option value="Cesarean">{getTranslation("Cesarean / सिजेरियन", lang)}</option>
-  <option value="Pre Mature">{getTranslation("Pre Mature / प्रीमैच्योर", lang)}</option>
-</select>
+                    {renderBirthConditionsField(
+                      GenfamiltEditData.birth_conditions,
+                      (val) =>
+                        setGenfamilyEditData((prev) => ({
+                          ...prev,
+                          birth_conditions: val,
+                        })),
+                      "readm"
+                    )}
 
 
 {/* <VoiceTextarea
@@ -9632,37 +9721,7 @@ console.log(latestGenFamilyData.substance_use_dependency)
                   </FormGroup>
                 </div>
 
-                <div className="col-md-12">
-                  <FormGroup className="mb-0">
-                    <Label>{getTranslation(howMuchDependent,lang)}</Label>
-                    {/* <Input
-                      type="textarea"
-                      className="form-control"
-                      rows="3"
-                      name="substance_dependent_friends"
-                      value={GenfamiltEditData.substance_dependent_friends}
-                      onChange={(e) =>
-                        setGenfamilyEditData({
-                          ...GenfamiltEditData,
-                          substance_dependent_friends: e.target.value,
-                        })
-                      }
-                    /> */}
-
-<VoiceTextarea
-  className="form-control"
-  name="substance_dependent_friends"
-  value={GenfamiltEditData.substance_dependent_friends}
-  onChange={(e) =>
-    setGenfamilyEditData({
-      ...GenfamiltEditData,
-      substance_dependent_friends: e.target.value,
-    })
-  }
-/>
-
-                  </FormGroup>
-                </div>
+                
 
                 <div className="col-md-12">
                   <FormGroup className="mb-0">
@@ -10166,6 +10225,11 @@ console.log(latestGenFamilyData.substance_use_dependency)
         toggler={closeGenFamily}
         maxWidth="1200px"
       >
+        {GenfamiltEditData && (
+          <div className="px-3 pt-3">
+            <PatientCommonInfo selectedUser={GenfamiltEditData} />
+          </div>
+        )}
         {GenfamiltEditData ? (
           <form className="theme-form" noValidate onSubmit={(e) => {
             e.preventDefault();
@@ -10684,8 +10748,21 @@ console.log(latestGenFamilyData.substance_use_dependency)
 
               {/*Chief Complaint*/}
               <div className="cheif__complaint">
+                <div className="col-md-12 mt-3 mb-3">
+                  <VoiceTextarea
+                    label={<Translated text={getTranslation(ChiefComplaint, lang)} />}
+                    className="form-control"
+                    name="chief_complaints"
+                    value={GenfamiltEditData.chief_complaints || ""}
+                    onChange={(e) =>
+                      setGenfamilyEditData({
+                        ...GenfamiltEditData,
+                        chief_complaints: e.target.value,
+                      })
+                    }
+                  />
+                </div>
                 <div className="table-responsive">
-                  <h5 className="mt-3 mb-3">{getTranslation(ChiefComplaint,lang)}</h5>
 
                   <Table bordered>
                     <thead>
@@ -11369,12 +11446,12 @@ console.log(latestGenFamilyData.substance_use_dependency)
                       <thead>
                         <tr>
                           <th>{getTranslation("Mother Side/मातृ पक्ष",lang)}</th>
-                          <th>{getTranslation("Alcohol/शराब",lang)}</th>
-                          <th>{getTranslation("Drug/दवाई",lang)}</th>
+                          <th>{getTranslation("NA/NA",lang)}</th>
+                          <th>{getTranslation("Substance/पदार्थ",lang)}</th>
                           <th>{getTranslation("Psych/साइक",lang)}</th>
                           <th>{getTranslation("Father Side/पिता पक्ष",lang)}</th>
-                          <th>{getTranslation("Alcohol/शराब",lang)}</th>
-                          <th>{getTranslation("Drug/दवाई",lang)}</th>
+                          <th>{getTranslation("NA/NA",lang)}</th>
+                          <th>{getTranslation("Substance/पदार्थ",lang)}</th>
                           <th>{getTranslation("Psych/साइक",lang)}</th>
                         </tr>
                       </thead>
@@ -12175,37 +12252,15 @@ console.log(latestGenFamilyData.substance_use_dependency)
                 <H5 className="mt-3 mb-3">{getTranslation(childhood,lang)}</H5>
                 <div className="col-md-12">
                   <FormGroup className="mb-0">
-                    <Label>{getTranslation(birthConditions,lang)}</Label>
-                    {/* <Input
-                      type="textarea"
-                      className="form-control"
-                      rows="3"
-                      name="birth_conditions"
-                      value={GenfamiltEditData.birth_conditions}
-                      onChange={(e) =>
-                        setGenfamilyEditData({
-                          ...GenfamiltEditData,
-                          birth_conditions: e.target.value,
-                        })
-                      }
-                    /> */}
-                    <select
-  className="form-control"
-  name="birth_conditions"
-  value={GenfamiltEditData.birth_conditions}
-  onChange={(e) =>
-    setGenfamilyEditData({
-      ...GenfamiltEditData,
-      birth_conditions: e.target.value,
-    })
-  }
->
-  <option value="">{getTranslation("Select / चुनें", lang)}</option>
-
-  <option value="Normal">{getTranslation("Normal / नॉर्मल", lang)}</option>
-  <option value="Cesarean">{getTranslation("Cesarean / सिजेरियन", lang)}</option>
-  <option value="Pre Mature">{getTranslation("Pre Mature / प्रीमैच्योर", lang)}</option>
-</select>
+                    {renderBirthConditionsField(
+                      GenfamiltEditData.birth_conditions,
+                      (val) =>
+                        setGenfamilyEditData((prev) => ({
+                          ...prev,
+                          birth_conditions: val,
+                        })),
+                      "edit"
+                    )}
 
 
 {/* <VoiceTextarea
@@ -12882,38 +12937,7 @@ console.log(latestGenFamilyData.substance_use_dependency)
                   </FormGroup>
                 </div>
 
-                <div className="col-md-12">
-                  <FormGroup className="mb-0">
-                    <Label>{getTranslation(howMuchDependent,lang)}</Label>
-                    {/* <Input
-                      type="textarea"
-                      className="form-control"
-                      rows="3"
-                      name="substance_dependent_friends"
-                      value={GenfamiltEditData.substance_dependent_friends}
-                      onChange={(e) =>
-                        setGenfamilyEditData({
-                          ...GenfamiltEditData,
-                          substance_dependent_friends: e.target.value,
-                        })
-                      }
-                    /> */}
-
-<VoiceTextarea
-  className="form-control"
-  rows="3"
-  name="substance_dependent_friends"
-                      value={GenfamiltEditData.substance_dependent_friends}
-                      onChange={(e) =>
-                        setGenfamilyEditData({
-                          ...GenfamiltEditData,
-                          substance_dependent_friends: e.target.value,
-                        })
-                      }
-/>
-
-                  </FormGroup>
-                </div>
+                
 
                 <div className="col-md-12">
                   <FormGroup className="mb-0">

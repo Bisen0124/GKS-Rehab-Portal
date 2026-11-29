@@ -1,13 +1,119 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Badge } from "reactstrap";
 
+const userProfileCache = new Map();
+
+function computeAgeFromDob(dob) {
+  if (!dob) return "";
+  const birthDate = new Date(dob);
+  if (isNaN(birthDate.getTime())) return "";
+  const today = new Date();
+  let age = today.getFullYear() - birthDate.getFullYear();
+  const m = today.getMonth() - birthDate.getMonth();
+  if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+    age--;
+  }
+  return age >= 0 && age < 130 ? String(age) : "";
+}
+
 const PatientCommonInfo = ({ selectedUser = [], labels = {} }) => {
-  const user =
+  const rawUser =
     Array.isArray(selectedUser) && selectedUser.length > 0
       ? selectedUser[0]
       : selectedUser || {};
 
-  const patientName = user?.name || user?.patient_name || labels?.nameValue || "N/A";
+  const flatUser = rawUser?.gen_family || rawUser?.user || rawUser?.patient || rawUser || {};
+  const resolvedUserId =
+    flatUser?.user_id ||
+    rawUser?.user_id ||
+    (flatUser?.gks_id ? flatUser?.id : null) ||
+    null;
+
+  const [fetchedProfile, setFetchedProfile] = useState(() =>
+    resolvedUserId && userProfileCache.has(String(resolvedUserId))
+      ? userProfileCache.get(String(resolvedUserId))
+      : null
+  );
+
+  useEffect(() => {
+    if (!resolvedUserId) {
+      setFetchedProfile(null);
+      return;
+    }
+
+    const uidKey = String(resolvedUserId);
+    if (userProfileCache.has(uidKey)) {
+      setFetchedProfile(userProfileCache.get(uidKey));
+      return;
+    }
+
+    // Check if we already have all key fields including full gks_id
+    const hasName = Boolean(flatUser?.name || flatUser?.patient_name || flatUser?.user_name || labels?.nameValue);
+    const hasFullGks = Boolean(
+      flatUser?.gks_id ||
+        rawUser?.gks_id ||
+        flatUser?.user_gks_id ||
+        rawUser?.user_gks_id
+    );
+    const hasGender = Boolean(flatUser?.gender || rawUser?.gender || labels?.genderValue);
+    const hasAge = Boolean(
+      labels?.ageValue ||
+        flatUser?.age ||
+        rawUser?.age ||
+        flatUser?.dob ||
+        rawUser?.dob
+    );
+    const hasAdmit = Boolean(
+      flatUser?.date_of_admission ||
+        flatUser?.admit_date ||
+        rawUser?.date_of_admission ||
+        rawUser?.admit_date ||
+        labels?.dateValue
+    );
+
+    if (hasName && hasFullGks && hasGender && hasAge && hasAdmit) {
+      return;
+    }
+
+    let cancelled = false;
+    const token = localStorage.getItem("Authorization");
+    fetch(`https://gks-yjdc.onrender.com/api/users/${resolvedUserId}`, {
+      method: "GET",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: token } : {}),
+      },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (cancelled || !json) return;
+        const profile = Array.isArray(json.data) ? json.data[0] : json.data || json;
+        if (profile && typeof profile === "object") {
+          userProfileCache.set(uidKey, profile);
+          setFetchedProfile(profile);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [resolvedUserId]);
+
+  const user = {
+    ...(fetchedProfile || {}),
+    ...(rawUser && typeof rawUser === "object" ? rawUser : {}),
+    ...(flatUser && typeof flatUser === "object" ? flatUser : {}),
+  };
+
+  const patientName =
+    user?.name ||
+    user?.patient_name ||
+    user?.user_name ||
+    fetchedProfile?.name ||
+    labels?.nameValue ||
+    "N/A";
+
   const initial =
     typeof patientName === "string" && patientName.trim()
       ? patientName.trim().charAt(0).toUpperCase()
@@ -15,21 +121,44 @@ const PatientCommonInfo = ({ selectedUser = [], labels = {} }) => {
 
   const gksId =
     user?.gks_id ||
+    user?.user_gks_id ||
+    user?.entry_gks_id ||
+    fetchedProfile?.gks_id ||
+    labels?.gks_id ||
+    labels?.gksId ||
     user?.custom_code ||
+    fetchedProfile?.custom_code ||
     user?.uid ||
     user?.user_id ||
-    labels?.gksId ||
-    labels?.gks_id ||
     "";
 
   const profilePic =
     user?.profile_pic ||
     user?.profile_image ||
+    fetchedProfile?.profile_pic ||
+    fetchedProfile?.profile_image ||
     user?.image ||
     user?.photo ||
     labels?.profile_pic ||
     labels?.profile_image ||
     "";
+
+  const admissionDateRaw =
+    user?.date_of_admission ||
+    user?.admit_date ||
+    user?.recent_admit_date ||
+    fetchedProfile?.date_of_admission ||
+    fetchedProfile?.admit_date ||
+    "";
+
+  const computedAge =
+    labels?.ageValue ||
+    user?.age ||
+    fetchedProfile?.age ||
+    computeAgeFromDob(user?.dob || fetchedProfile?.dob);
+
+  const genderDisplay =
+    user?.gender || fetchedProfile?.gender || labels?.genderValue || "N/A";
 
   return (
     <div
@@ -125,8 +254,8 @@ const PatientCommonInfo = ({ selectedUser = [], labels = {} }) => {
               </div>
               <div className="fw-semibold text-dark mt-1" style={{ fontSize: "13.5px" }}>
                 📅{" "}
-                {user?.date_of_admission
-                  ? new Date(user.date_of_admission).toLocaleDateString("en-GB", {
+                {admissionDateRaw && !isNaN(new Date(admissionDateRaw).getTime())
+                  ? new Date(admissionDateRaw).toLocaleDateString("en-GB", {
                       day: "2-digit",
                       month: "short",
                       year: "numeric",
@@ -149,7 +278,7 @@ const PatientCommonInfo = ({ selectedUser = [], labels = {} }) => {
                   className="text-dark border px-2 py-1 fw-semibold"
                   style={{ fontSize: "12px", borderRadius: "6px" }}
                 >
-                  {user?.gender || labels?.genderValue || "N/A"}
+                  {genderDisplay}
                 </Badge>
               </div>
             </div>
@@ -163,7 +292,7 @@ const PatientCommonInfo = ({ selectedUser = [], labels = {} }) => {
                 {labels?.age || "Age"}
               </div>
               <div className="fw-semibold text-dark mt-1" style={{ fontSize: "13.5px" }}>
-                {labels?.ageValue ? `${labels.ageValue} Yrs` : user?.age ? `${user.age} Yrs` : "N/A"}
+                {computedAge ? `${computedAge} Yrs` : "N/A"}
               </div>
             </div>
           </div>

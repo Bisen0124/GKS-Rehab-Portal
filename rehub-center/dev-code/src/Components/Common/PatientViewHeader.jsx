@@ -1,11 +1,122 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Badge } from "reactstrap";
 
-const PatientViewHeader = ({ data = {} }) => {
-  if (!data || typeof data !== "object") return null;
+const gksIdCache = new Map();
 
-  // Flatten / resolve nested objects if applicable
-  const resolved = data.gen_family || data.user || data.patient || data;
+function extractNumericUserId(data = {}, resolved = {}) {
+  const direct =
+    resolved.user_id ||
+    data.user_id ||
+    resolved.patient_id ||
+    data.patient_id ||
+    null;
+  if (direct && /^\d+$/.test(String(direct).trim())) {
+    return String(direct).trim();
+  }
+  const code = String(resolved.custom_code || data.custom_code || "").trim();
+  const codeMatch = code.match(/^(\d+)(?:-\d+)?$/);
+  if (codeMatch) return codeMatch[1];
+  return null;
+}
+
+function pickInitialGksId(data = {}, resolved = {}) {
+  const candidates = [
+    resolved.gks_id,
+    data.gks_id,
+    resolved.user_gks_id,
+    data.user_gks_id,
+    resolved.entry_gks_id,
+    data.entry_gks_id,
+    resolved.custom_code,
+    data.custom_code,
+    resolved.uid,
+    data.uid,
+    resolved.user_id,
+    data.user_id,
+    resolved.id,
+    data.id,
+  ];
+  // Prefer any candidate that already looks like a full GKS ID (starts with GKS_)
+  const fullMatch = candidates.find(
+    (c) => typeof c === "string" && /^GKS_/i.test(c.trim())
+  );
+  if (fullMatch) return fullMatch.trim();
+  const firstValid = candidates.find(
+    (c) => c !== null && c !== undefined && String(c).trim() !== ""
+  );
+  return firstValid ? String(firstValid).trim() : "";
+}
+
+export function useResolvedGksId(data = {}) {
+  const safeData = data && typeof data === "object" ? data : {};
+  const resolved = safeData.gen_family || safeData.user || safeData.patient || safeData;
+  const initialId = pickInitialGksId(safeData, resolved);
+  const numericUserId = extractNumericUserId(safeData, resolved);
+
+  const [fullGksId, setFullGksId] = useState(() => {
+    if (/^GKS_/i.test(initialId)) return initialId;
+    if (numericUserId && gksIdCache.has(numericUserId)) {
+      return gksIdCache.get(numericUserId);
+    }
+    return initialId;
+  });
+
+  useEffect(() => {
+    if (/^GKS_/i.test(initialId)) {
+      setFullGksId(initialId);
+      return;
+    }
+    if (numericUserId && gksIdCache.has(numericUserId)) {
+      setFullGksId(gksIdCache.get(numericUserId));
+      return;
+    }
+    setFullGksId(initialId);
+
+    if (!numericUserId) return;
+
+    let cancelled = false;
+    const token = localStorage.getItem("Authorization");
+    fetch(`https://gks-yjdc.onrender.com/api/users/${numericUserId}`, {
+      method: "GET",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: token } : {}),
+      },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (cancelled || !json) return;
+        const profile = Array.isArray(json.data) ? json.data[0] : json.data || json;
+        const resolvedFull =
+          profile?.gks_id || profile?.user_gks_id || profile?.user?.gks_id || "";
+        if (resolvedFull && /^GKS_/i.test(String(resolvedFull).trim())) {
+          const clean = String(resolvedFull).trim();
+          gksIdCache.set(numericUserId, clean);
+          setFullGksId(clean);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [initialId, numericUserId]);
+
+  return fullGksId;
+}
+
+export const FullGksIdText = ({ data = {}, fallback = "" }) => {
+  const gksId = useResolvedGksId(data);
+  return <>{gksId || fallback}</>;
+};
+
+const PatientViewHeader = ({ data = {} }) => {
+  const resolved = (data && typeof data === "object"
+    ? data.gen_family || data.user || data.patient || data
+    : {});
+  const gksId = useResolvedGksId(data);
+
+  if (!data || typeof data !== "object") return null;
 
   const patientName =
     resolved.name ||
@@ -15,19 +126,6 @@ const PatientViewHeader = ({ data = {} }) => {
     data.name ||
     data.patient_name ||
     "Patient";
-
-  const gksId =
-    resolved.custom_code ||
-    resolved.gks_id ||
-    resolved.uid ||
-    data.custom_code ||
-    data.gks_id ||
-    data.uid ||
-    resolved.user_id ||
-    data.user_id ||
-    resolved.id ||
-    data.id ||
-    "";
 
   const profilePic =
     resolved.profile_pic ||
@@ -90,15 +188,14 @@ const PatientViewHeader = ({ data = {} }) => {
                 width: "80px",
                 height: "80px",
                 borderRadius: "50%",
-                background: "#eaf2f0",
-                color: "#24695c",
+                backgroundColor: "#24695c",
+                color: "#ffffff",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                fontSize: "30px",
                 fontWeight: "700",
-                border: "3px solid #24695c",
-                boxShadow: "0 4px 10px rgba(0,0,0,0.08)",
+                fontSize: "30px",
+                boxShadow: "0 4px 12px rgba(36, 105, 92, 0.25)",
                 flexShrink: 0,
               }}
             >
@@ -108,42 +205,54 @@ const PatientViewHeader = ({ data = {} }) => {
 
           <div className="text-center text-sm-start flex-grow-1">
             <div className="d-flex flex-wrap align-items-center justify-content-center justify-content-sm-start gap-2 mb-1">
-              <h3 className="mb-0 fw-bold text-dark" style={{ fontSize: "1.35rem" }}>
+              <h4 className="mb-0 fw-bold text-dark" style={{ fontSize: "20px" }}>
                 {patientName}
-              </h3>
+              </h4>
               {gksId && (
                 <Badge
                   style={{
-                    borderRadius: "10px",
+                    borderRadius: "20px",
                     fontSize: "12px",
-                    fontWeight: "700",
+                    fontWeight: "600",
                     backgroundColor: "#b47b48",
                     color: "#ffffff",
-                    padding: "5px 12px",
-                    letterSpacing: "0.4px",
+                    padding: "4px 12px",
                   }}
                 >
                   GKS ID: {gksId}
                 </Badge>
               )}
             </div>
+
             <div
-              className="d-flex flex-wrap align-items-center justify-content-center justify-content-sm-start gap-3 mt-2 text-muted"
+              className="d-flex flex-wrap align-items-center justify-content-center justify-content-sm-start gap-3 text-muted mt-2"
               style={{ fontSize: "13px" }}
             >
-              {phone && <span>📞 {phone}</span>}
-              {email && <span>✉️ {email}</span>}
-              {gender && <span>👤 {gender}</span>}
+              {phone && (
+                <span>
+                  📞 <strong>{phone}</strong>
+                </span>
+              )}
+              {email && (
+                <span>
+                  ✉️ <strong>{email}</strong>
+                </span>
+              )}
+              {gender && (
+                <span>
+                  👤 <strong>{gender}</strong>
+                </span>
+              )}
               {dateStr && (
                 <span>
                   📅{" "}
-                  {dateStr.includes("T") || dateStr.includes("-")
-                    ? new Date(dateStr).toLocaleDateString("en-GB", {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric",
-                      })
-                    : dateStr}
+                  <strong>
+                    {new Date(dateStr).toLocaleDateString("en-GB", {
+                      day: "2-digit",
+                      month: "short",
+                      year: "numeric",
+                    })}
+                  </strong>
                 </span>
               )}
             </div>

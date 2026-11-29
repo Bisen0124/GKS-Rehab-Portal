@@ -69,7 +69,7 @@ import { validateCompulsoryFields, showApiErrorAlert } from "../../utils/formVal
 
 import VoiceTextarea from "../VoiceTextarea/VoiceTextarea";
 
-import { printElementAsPdf } from "../../utils/pdfPrintHelper";
+import { printElementAsPdf, downloadElementAsPdf } from "../../utils/pdfPrintHelper";
 
 function SUDBrief() {
 
@@ -1098,7 +1098,7 @@ const handleSUDBriefUpdate = async () => {
     element.classList.add("pdf-scale");
 
     const patientName = viewSUDBriefData?.name || viewSUDBriefData?.patient_name || "Patient";
-    const gksId = viewSUDBriefData?.custom_code || viewSUDBriefData?.gks_id || viewSUDBriefData?.uid || viewSUDBriefData?.user_id || "";
+    const gksId = viewSUDBriefData?.gks_id || viewSUDBriefData?.custom_code || viewSUDBriefData?.uid || viewSUDBriefData?.user_id || "";
     const safeName = String(patientName).trim().replace(/\s+/g, "_");
     const safeId = String(gksId).trim().replace(/\s+/g, "_");
 
@@ -1114,10 +1114,7 @@ const handleSUDBriefUpdate = async () => {
       jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
     };
 
-    html2pdf()
-      .set(opt)
-      .from(element)
-      .save()
+    downloadElementAsPdf(element, opt?.filename || 'report.pdf')
       .then(() => {
         toast.success("Download complete!");
         element.classList.remove("pdf-scale");
@@ -2434,6 +2431,11 @@ onChange={handleInputChange}
         toggler={closeAllmodal}
         maxWidth="1200px"
       >
+        {SUDBriefEditData && (
+          <div className="px-3 pt-3">
+            <PatientCommonInfo selectedUser={SUDBriefEditData} />
+          </div>
+        )}
         
          <div className="row px-3 pt-4 pb-3">
         <form onSubmit={(e) => {

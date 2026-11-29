@@ -73,6 +73,7 @@ import {
 import Input from "../Common/BilingualInput";
 import { useBilingualCreate, useBilingualEdit, useBilingualView } from "../../CustomHook/useBilingualFormData";
 import UserDetailsModal from "../Common/UserDetailsModal";
+import { FullGksIdText } from "../Common/PatientViewHeader";
 import ModalLoading from "../Common/ModalLoading";
 import { H5, Btn, P, H4 } from "../../AbstractElements";
 import DatePicker from "react-datepicker";
@@ -104,7 +105,7 @@ import { getTranslation } from "../../utils/translator";
 
 import VoiceTextarea from "../VoiceTextarea/VoiceTextarea";
 
-import { printElementAsPdf } from "../../utils/pdfPrintHelper";
+import { printElementAsPdf, downloadElementAsPdf } from "../../utils/pdfPrintHelper";
 import TableExportButtons from "../Common/TableExportButtons";
 import { SaveDraftButton, DraftNoticeBanner } from "../Common/SaveDraftButton";
 import { loadDraft, clearDraft, safeDate } from "../../utils/formDraftManager";
@@ -2117,8 +2118,7 @@ const parseDateString = (dateStr) => {
       selectedUser?.patient_name ||
       "Patient";
     const gksId =
-      selectedUser?.custom_code ||
-      selectedUser?.gks_id ||
+      selectedUser?.gks_id || selectedUser?.custom_code ||
       selectedUser?.uid ||
       selectedUser?.user_id ||
       selectedUser?.id ||
@@ -2138,10 +2138,7 @@ const parseDateString = (dateStr) => {
       jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
     };
 
-    html2pdf()
-      .set(opt)
-      .from(element)
-      .save()
+    downloadElementAsPdf(element, opt?.filename || 'report.pdf')
       .then(() => {
         toast.success(getTranslation("Download complete!/डाउनलोड पूर्ण!",lang));
         element.classList.remove("pdf-scale");
@@ -3936,7 +3933,7 @@ const parseDateString = (dateStr) => {
                   {/* Header Profile Banner Card with Profile Photo & GKS ID */}
                   {(() => {
                     const patientName = selectedUser.name || selectedUser.patient_name || "Patient";
-                    const gksId = selectedUser.custom_code || selectedUser.gks_id || selectedUser.uid || selectedUser.user_id || selectedUser.id || "";
+                    const gksId = selectedUser.gks_id || selectedUser.custom_code || selectedUser.uid || selectedUser.user_id || selectedUser.id || "";
                     const profilePic = selectedUser.profile_pic || selectedUser.profile_image || selectedUser.image || "";
                     const initial = typeof patientName === "string" && patientName.trim() ? patientName.trim().charAt(0).toUpperCase() : "P";
 
@@ -4004,7 +4001,7 @@ const parseDateString = (dateStr) => {
                                       letterSpacing: "0.4px",
                                     }}
                                   >
-                                    GKS ID: {gksId}
+                                    GKS ID: <FullGksIdText data={selectedUser} fallback={gksId} />
                                   </Badge>
                                 )}
                               </div>
@@ -4622,6 +4619,11 @@ const parseDateString = (dateStr) => {
             toggler={closeUserViewModal}
             maxWidth="1200px"
           >
+        {PFAeditData && (
+          <div className="px-3 pt-3">
+            <PatientCommonInfo selectedUser={PFAeditData} />
+          </div>
+        )}
             {PFAEditModal && PFAeditData && (
               <div className="row">
                 <Form
@@ -5200,6 +5202,11 @@ const parseDateString = (dateStr) => {
             toggler={closeUserViewModal}
             maxWidth="1200px"
           >
+        {PFAeditData && (
+          <div className="px-3 pt-3">
+            <PatientCommonInfo selectedUser={PFAeditData} />
+          </div>
+        )}
 
  
   {PFAEditIndividualDataModal && (

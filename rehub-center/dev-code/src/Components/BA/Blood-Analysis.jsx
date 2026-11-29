@@ -69,7 +69,7 @@ import PatientViewHeader from "../Common/PatientViewHeader";
 import TableExportButtons from "../Common/TableExportButtons";
 import { SaveDraftButton, DraftNoticeBanner } from "../Common/SaveDraftButton";
 import { loadDraft, clearDraft, safeDate } from "../../utils/formDraftManager";
-import { printElementAsPdf } from "../../utils/pdfPrintHelper";
+import { printElementAsPdf, downloadElementAsPdf } from "../../utils/pdfPrintHelper";
 import ModalActionButtons from "../Common/ModalActionButtons";
 import { validateCompulsoryFields, showApiErrorAlert } from "../../utils/formValidationHelper";
 import {
@@ -1000,7 +1000,7 @@ const BloodAnalysis = () => {
         cell: (row) => (
           <div>
             <div className="fw-semibold text-dark">{row.name || "—"}</div>
-            <small className="text-muted">{row.custom_code || row.gks_id || (row.phone ? `Ph: ${row.phone}` : "")}</small>
+            <small className="text-muted">{row.gks_id || row.custom_code || (row.phone ? `Ph: ${row.phone}` : "")}</small>
           </div>
         ),
       },
@@ -2727,7 +2727,7 @@ const SubmitBAReadmissionFormHandler = async (e) => {
       element.classList.add("pdf-scale");
   
       const patientName = viewBAData?.name || viewBAData?.patient_name || "Patient";
-      const gksId = viewBAData?.custom_code || viewBAData?.gks_id || viewBAData?.uid || viewBAData?.user_id || "";
+      const gksId = viewBAData?.gks_id || viewBAData?.custom_code || viewBAData?.uid || viewBAData?.user_id || "";
       const safeName = String(patientName).trim().replace(/\s+/g, "_");
       const safeId = String(gksId).trim().replace(/\s+/g, "_");
 
@@ -2743,10 +2743,7 @@ const SubmitBAReadmissionFormHandler = async (e) => {
         jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
       };
   
-      html2pdf()
-        .set(opt)
-        .from(element)
-        .save()
+      downloadElementAsPdf(element, opt?.filename || 'report.pdf')
         .then(() => {
           toast.success(getTranslation("Download complete!/डाउनलोड पूर्ण!",lang));
           element.classList.remove("pdf-scale");
@@ -2987,7 +2984,7 @@ const SubmitBAReadmissionFormHandler = async (e) => {
                                   <td className="px-3 py-2">
                                     <div className="fw-semibold text-dark">{row.name || "—"}</div>
                                     <small className="text-muted">
-                                      {row.custom_code || row.gks_id || (row.phone ? `Ph: ${row.phone}` : "")}
+                                      {row.gks_id || row.custom_code || (row.phone ? `Ph: ${row.phone}` : "")}
                                     </small>
                                   </td>
                                   <td className="px-3 py-2 fw-medium text-dark">
@@ -3766,6 +3763,11 @@ const SubmitBAReadmissionFormHandler = async (e) => {
   toggler={closeAllmodal}
   maxWidth="1200px"
 >
+        {BAEditData && (
+          <div className="px-3 pt-3">
+            <PatientCommonInfo selectedUser={BAEditData} />
+          </div>
+        )}
   {/* <PatientCommonInfo
     selectedUser={selectedUser}
     labels={{
@@ -3962,6 +3964,11 @@ const SubmitBAReadmissionFormHandler = async (e) => {
   toggler={closeAllmodal}
   maxWidth="1200px"
 >
+        {BAEditData && (
+          <div className="px-3 pt-3">
+            <PatientCommonInfo selectedUser={BAEditData} />
+          </div>
+        )}
   {/* <PatientCommonInfo
     selectedUser={selectedUser}
     labels={{

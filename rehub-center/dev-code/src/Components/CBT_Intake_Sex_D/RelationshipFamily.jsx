@@ -122,7 +122,7 @@ import { validateCompulsoryFields, showApiErrorAlert } from "../../utils/formVal
 
 import VoiceTextarea from "../VoiceTextarea/VoiceTextarea";
 
-import { printElementAsPdf } from "../../utils/pdfPrintHelper";
+import { printElementAsPdf, downloadElementAsPdf } from "../../utils/pdfPrintHelper";
 
 function RelationshipFamily() {
 
@@ -1391,7 +1391,7 @@ const SubmitIRFReadmissionFormHandler = async (e) => {
     element.classList.add("pdf-scale");
 
     const patientName = viewIRFFormData?.name || viewIRFFormData?.patient_name || "Patient";
-    const gksId = viewIRFFormData?.custom_code || viewIRFFormData?.gks_id || viewIRFFormData?.uid || viewIRFFormData?.user_id || "";
+    const gksId = viewIRFFormData?.gks_id || viewIRFFormData?.custom_code || viewIRFFormData?.uid || viewIRFFormData?.user_id || "";
     const safeName = String(patientName).trim().replace(/\s+/g, "_");
     const safeId = String(gksId).trim().replace(/\s+/g, "_");
 
@@ -1407,10 +1407,7 @@ const SubmitIRFReadmissionFormHandler = async (e) => {
       jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
     };
 
-    html2pdf()
-      .set(opt)
-      .from(element)
-      .save()
+    downloadElementAsPdf(element, opt?.filename || 'report.pdf')
       .then(() => {
         toast.success(getTranslation("Download complete!/डाउनलोड पूर्ण!",lang));
         element.classList.remove("pdf-scale");
@@ -3007,6 +3004,11 @@ const SubmitIRFReadmissionFormHandler = async (e) => {
         toggler={closeAllmodal}
         maxWidth="1200px"
       >
+        {IRFEditData && (
+          <div className="px-3 pt-3">
+            <PatientCommonInfo selectedUser={IRFEditData} />
+          </div>
+        )}
 
 <div className="row px-3 pt-4 pb-3">
         <form onSubmit={(e)=>{
@@ -3608,6 +3610,11 @@ const SubmitIRFReadmissionFormHandler = async (e) => {
   toggler={closeAllmodal}
   maxWidth="1200px"
 >
+        {IRFPrefillData && (
+          <div className="px-3 pt-3">
+            <PatientCommonInfo selectedUser={IRFPrefillData} />
+          </div>
+        )}
   <div className="row px-3 pt-4 pb-3">
     <form
       onSubmit={SubmitIRFReadmissionFormHandler}

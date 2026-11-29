@@ -121,7 +121,7 @@ import ModalActionButtons from "../Common/ModalActionButtons";
 import { validateCompulsoryFields, showApiErrorAlert } from "../../utils/formValidationHelper";
 import VoiceTextarea from "../VoiceTextarea/VoiceTextarea";
 
-import { printElementAsPdf } from "../../utils/pdfPrintHelper";
+import { printElementAsPdf, downloadElementAsPdf } from "../../utils/pdfPrintHelper";
 
 function SexualDesire() {
 
@@ -149,7 +149,7 @@ function SexualDesire() {
     element.classList.add("pdf-scale");
 
     const patientName = viewSexualData?.name || viewSexualData?.patient_name || "Patient";
-    const gksId = viewSexualData?.custom_code || viewSexualData?.gks_id || viewSexualData?.uid || viewSexualData?.user_id || "";
+    const gksId = viewSexualData?.gks_id || viewSexualData?.custom_code || viewSexualData?.uid || viewSexualData?.user_id || "";
     const safeName = String(patientName).trim().replace(/\s+/g, "_");
     const safeId = String(gksId).trim().replace(/\s+/g, "_");
 
@@ -165,10 +165,7 @@ function SexualDesire() {
       jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
     };
 
-    html2pdf()
-      .set(opt)
-      .from(element)
-      .save()
+    downloadElementAsPdf(element, opt?.filename || 'report.pdf')
       .then(() => {
         toast.success("Download complete!");
         element.classList.remove("pdf-scale");
@@ -1388,6 +1385,11 @@ function SexualDesire() {
         toggler={closeAllModal}
         maxWidth="1200px"
       >
+        {prefillSDdata && (
+          <div className="px-3 pt-3">
+            <PatientCommonInfo selectedUser={prefillSDdata} />
+          </div>
+        )}
         <div className="sd__wrapper">
           <Form className="theme-form" onSubmit={readmissionSDhandler} >
             {/* Patient name and date of assessment */}
@@ -1637,6 +1639,11 @@ function SexualDesire() {
         toggler={closeAllModal}
         maxWidth="1200px"
       >
+        {editindividualSDData && (
+          <div className="px-3 pt-3">
+            <PatientCommonInfo selectedUser={editindividualSDData} />
+          </div>
+        )}
         <div className="sd__wrapper">
           <Form className="theme-form" 
           onSubmit={updateSexualDesireHandler}
