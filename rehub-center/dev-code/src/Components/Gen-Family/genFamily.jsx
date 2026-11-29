@@ -1551,6 +1551,43 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
     { value: "Other", label: "Other / अन्य" },
   ];
 
+  const buildSourceOtherTextForApi = (dataObj = {}) => {
+    const parts = [];
+    if (dataObj.source_self_earnings === "Yes") {
+      parts.push("Self Earnings");
+    }
+    if (
+      dataObj.source_any_other === "Yes" &&
+      dataObj.source_other_text &&
+      dataObj.source_other_text.trim() !== ""
+    ) {
+      const cleaned = dataObj.source_other_text
+        .split(",")
+        .map((p) => p.trim())
+        .filter((p) => p && p.toLowerCase() !== "self earnings")
+        .join(", ");
+      if (cleaned) parts.push(cleaned);
+    }
+    return parts.join(", ");
+  };
+
+  const parseSourceOtherFromApi = (rawText = "", rawSelfEarnings = "", fallbackSelfEarnings = "No") => {
+    const parts = String(rawText || "")
+      .split(",")
+      .map((p) => p.trim())
+      .filter(Boolean);
+    const hasSelfInText = parts.some((p) => p.toLowerCase() === "self earnings");
+    const otherOnly = parts.filter((p) => p.toLowerCase() !== "self earnings").join(", ");
+    const source_self_earnings =
+      rawSelfEarnings === "Yes" || hasSelfInText || fallbackSelfEarnings === "Yes"
+        ? "Yes"
+        : "No";
+    return {
+      source_self_earnings,
+      source_other_text: otherOnly,
+    };
+  };
+
   const saveLocalGenFamilyExtra = (userId, genFamId, extraObj = {}) => {
     try {
       const record = {
@@ -1941,6 +1978,110 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
     return list.join(", ");
   };
 
+  // --- Backend v2 API mappers for Living Situation, Abuse History & Free Time ---
+  const buildLivingSituationPayload = (rawVal) => {
+    const { selectVal, otherText } = parseLivingSituation(rawVal);
+    return {
+      living_situation: selectVal || "",
+      living_situation_others: selectVal === "Others" ? String(otherText || "").trim() : "",
+    };
+  };
+
+  const combineLivingSituationFromApi = (livingSit, livingSitOthers) => {
+    const sit = String(livingSit || "").trim();
+    const oth = String(livingSitOthers || "").trim();
+    if ((sit === "Others" || sit === "Other") && oth) {
+      return `Others: ${oth}`;
+    }
+    return sit;
+  };
+
+  const buildAbuseHistoryPayload = (rawVal) => {
+    const { selectedTypes, description } = parseAbuseHistory(rawVal);
+    const cleanArray = (selectedTypes || [])
+      .map((s) => String(s || "").trim())
+      .filter(Boolean);
+    return {
+      abuse_history: cleanArray.length > 0 ? cleanArray : ["None"],
+      childhood_history_description: String(description || "").trim(),
+    };
+  };
+
+  const combineAbuseHistoryFromApi = (rawAbuse, rawDesc) => {
+    const aliasMap = {
+      physical: "Physically",
+      physically: "Physically",
+      emotional: "Emotionally",
+      emotionally: "Emotionally",
+      sexual: "Sexually",
+      sexually: "Sexually",
+    };
+    if (Array.isArray(rawAbuse)) {
+      const types = rawAbuse
+        .map((item) => String(item || "").trim())
+        .filter((item) => item && item.toLowerCase() !== "none")
+        .map((item) => aliasMap[item.toLowerCase()] || item);
+      return serializeAbuseHistory(types, rawDesc || "");
+    }
+    const parsed = parseAbuseHistory(rawAbuse);
+    const mergedDesc = String(rawDesc || parsed.description || "").trim();
+    return serializeAbuseHistory(parsed.selectedTypes, mergedDesc);
+  };
+
+  const buildFreeTimePayload = (rawVal) => {
+    const { selected, otherText } = parseFreeTime(rawVal);
+    const cleanArray = (selected || [])
+      .map((s) => String(s || "").trim())
+      .filter(Boolean);
+    return {
+      with_whom_spend_time: cleanArray.length > 0 ? cleanArray : ["None"],
+      with_whom_spend_time_others: selected.includes("Other")
+        ? String(otherText || "").trim()
+        : "",
+    };
+  };
+
+  const combineFreeTimeFromApi = (rawFreeTime, rawOthers) => {
+    const aliasMap = {
+      alone: "Alone",
+      family: "With Family",
+      "with family": "With Family",
+      "in addict community": "In addict Community",
+      friends: "With Friends",
+      "with friends": "With Friends",
+      other: "Other",
+      others: "Other",
+    };
+    const othersStr = String(rawOthers || "").trim();
+    if (Array.isArray(rawFreeTime)) {
+      const selected = [];
+      const extraOthers = [];
+      rawFreeTime
+        .map((item) => String(item || "").trim())
+        .filter((item) => item && item.toLowerCase() !== "none")
+        .forEach((item) => {
+          const mapped = aliasMap[item.toLowerCase()];
+          if (mapped) {
+            if (!selected.includes(mapped)) selected.push(mapped);
+          } else {
+            if (!selected.includes("Other")) selected.push("Other");
+            extraOthers.push(item);
+          }
+        });
+      const finalOther = [othersStr, ...extraOthers].filter(Boolean).join(", ");
+      if (finalOther && !selected.includes("Other")) {
+        selected.push("Other");
+      }
+      return serializeFreeTime(selected, finalOther);
+    }
+    const parsed = parseFreeTime(rawFreeTime);
+    const finalOther = othersStr || parsed.otherText;
+    const selected = finalOther && !parsed.selected.includes("Other")
+      ? [...parsed.selected, "Other"]
+      : parsed.selected;
+    return serializeFreeTime(selected, finalOther);
+  };
+
   const renderFreeTimeField = (currentVal, onChangeVal, idPrefix = "create") => {
     const { selected, otherText } = parseFreeTime(currentVal);
     const isOtherChecked = selected.includes("Other");
@@ -2063,7 +2204,7 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
         form_fill_date: formData.dateOfFormFilling,
         occupational_status: formData.occupational_status,
         marital_status: formData.marital_status,
-        living_situation: formData.living_situation,
+        ...buildLivingSituationPayload(formData.living_situation),
         religion: formData.your_religion,
       },
 
@@ -2072,7 +2213,6 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
         daily_spent_amount: formData.daily_spent_amount,
         patient_monthly_income: formData.patient_monthly_income,
         family_monthly_income: formData.family_monthly_income,
-        source_self_earnings: formData.source_self_earnings || "No",
         source_family: formData.source_family,
         source_friends: formData.source_friends,
         source_borrowings: formData.source_borrowings,
@@ -2081,9 +2221,9 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
         source_by_bluff: formData.source_by_bluff,
         source_illegal: formData.source_illegal,
         source_any_other: formData.source_any_other,
-        ...(formData.source_any_other === "Yes" && formData.source_other_text && formData.source_other_text.trim() !== ""
-          ? { source_other_text: formData.source_other_text.trim() }
-          : {}),
+        ...(buildSourceOtherTextForApi(formData)
+          ? { source_other_text: buildSourceOtherTextForApi(formData) }
+          : { source_other_text: "" }),
         family_reaction: formData.family_reaction,
         first_action_when_known: formData.first_action_when_known,
         pattern_of_use: formData.pattern_of_use,
@@ -2147,7 +2287,7 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
         sociality_living: formData.childhood_history.sociality_living,
         high_risk_behavior: formData.childhood_history.high_risk_behavior,
         impact_of_movies: formData.childhood_history.impact_of_movies,
-        abuse_history: formData.childhood_history.abuse_history,
+        ...buildAbuseHistoryPayload(formData.childhood_history.abuse_history),
       },
 
       education_employment: {
@@ -2162,9 +2302,9 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
 
       social_behavior: {
         social_behavior: formData.social_behavior.social_behavior,
-        with_whom_spend_time: formData.social_behavior.with_whom_spend_time,
+        ...buildFreeTimePayload(formData.social_behavior.with_whom_spend_time),
         number_of_friends: formData.social_behavior.number_of_friends,
-        friends_social_status: formData.social_behavior.friends_social_status,
+        friends_social_status: "NA",
         substance_dependent_friends:
           formData.social_behavior.substance_dependent_friends,
         well_wisher_person: formData.social_behavior.well_wisher_person,
@@ -2491,7 +2631,10 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
         form_fill_date: latestGenFamilyData.form_fill_date,
         occupational_status: latestGenFamilyData.occupational_status,
         marital_status: latestGenFamilyData.marital_status,
-        living_situation: latestGenFamilyData.living_situation,
+        living_situation: combineLivingSituationFromApi(
+          latestGenFamilyData.living_situation,
+          latestGenFamilyData.living_situation_others
+        ),
         religion: latestGenFamilyData.religion,
         user_id: latestGenFamilyData.user_id,
         entry_id: latestGenFamilyData.entry_id,
@@ -2510,10 +2653,11 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
         patient_monthly_income: latestGenFamilyData.patient_monthly_income,
         family_monthly_income: latestGenFamilyData.family_monthly_income,
 
-        source_self_earnings:
-          latestGenFamilyData.source_self_earnings ||
-          loadLocalGenFamilyExtra(latestGenFamilyData.user_id, latestGenFamilyData.gen_fam_id).source_self_earnings ||
-          "No",
+        ...parseSourceOtherFromApi(
+          latestGenFamilyData.source_other_text,
+          latestGenFamilyData.source_self_earnings,
+          loadLocalGenFamilyExtra(latestGenFamilyData.user_id, latestGenFamilyData.gen_fam_id).source_self_earnings
+        ),
         source_family: latestGenFamilyData.source_family,
         source_friends: latestGenFamilyData.source_friends,
         source_borrowings: latestGenFamilyData.source_borrowings,
@@ -2522,7 +2666,6 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
         source_by_bluff: latestGenFamilyData.source_by_bluff,
         source_illegal: latestGenFamilyData.source_illegal,
         source_any_other: latestGenFamilyData.source_any_other,
-        source_other_text: latestGenFamilyData.source_other_text,
 
         family_reaction: latestGenFamilyData.family_reaction,
         first_action_when_known: latestGenFamilyData.first_action_when_known,
@@ -2566,7 +2709,10 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
         sociality_living: latestGenFamilyData.sociality_living,
         high_risk_behavior: latestGenFamilyData.high_risk_behavior,
         impact_of_movies: latestGenFamilyData.impact_of_movies,
-        abuse_history: latestGenFamilyData.abuse_history,
+        abuse_history: combineAbuseHistoryFromApi(
+          latestGenFamilyData.abuse_history,
+          latestGenFamilyData.childhood_history_description
+        ),
         education_status: latestGenFamilyData.education_status,
         occupation_status: latestGenFamilyData.occupation_status,
         dropout_reason: latestGenFamilyData.dropout_reason,
@@ -2575,15 +2721,18 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
         skills: latestGenFamilyData.skills,
         achievements: latestGenFamilyData.achievements,
         social_behavior: latestGenFamilyData.social_behavior,
-        with_whom_spend_time: latestGenFamilyData.with_whom_spend_time,
+        with_whom_spend_time: combineFreeTimeFromApi(
+          latestGenFamilyData.with_whom_spend_time,
+          latestGenFamilyData.with_whom_spend_time_others
+        ),
         number_of_friends: [
           latestGenFamilyData.number_of_friends,
           latestGenFamilyData.friends_social_status,
         ]
           .map((v) => String(v || "").trim())
-          .filter(Boolean)
+          .filter((v) => v && v.toUpperCase() !== "NA" && v.toUpperCase() !== "N/A")
           .join(" | "),
-        friends_social_status: latestGenFamilyData.friends_social_status,
+        friends_social_status: "NA",
         substance_dependent_friends: latestGenFamilyData.substance_dependent_friends,
         well_wisher_person: latestGenFamilyData.well_wisher_person,
         domestic_violence: latestGenFamilyData.domestic_violence,
@@ -2705,7 +2854,7 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
         form_fill_date: GenfamiltEditData.form_fill_date,
         occupational_status: GenfamiltEditData.occupational_status,
         marital_status: GenfamiltEditData.marital_status,
-        living_situation: GenfamiltEditData.living_situation,
+        ...buildLivingSituationPayload(GenfamiltEditData.living_situation),
         religion: GenfamiltEditData.religion,
         entry_id: GenfamiltEditData.entry_id,
         visit_no: GenfamiltEditData.visit_no,
@@ -2725,7 +2874,6 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
         daily_spent_amount: GenfamiltEditData.daily_spent_amount,
         patient_monthly_income: GenfamiltEditData.patient_monthly_income,
         family_monthly_income: GenfamiltEditData.family_monthly_income,
-        source_self_earnings: GenfamiltEditData.source_self_earnings || "No",
         source_family: GenfamiltEditData.source_family,
         source_friends: GenfamiltEditData.source_friends,
         source_borrowings: GenfamiltEditData.source_borrowings,
@@ -2734,9 +2882,9 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
         source_by_bluff: GenfamiltEditData.source_by_bluff,
         source_illegal: GenfamiltEditData.source_illegal,
         source_any_other: GenfamiltEditData.source_any_other,
-        ...(GenfamiltEditData.source_any_other === "Yes" && GenfamiltEditData.source_other_text && GenfamiltEditData.source_other_text.trim() !== ""
-          ? { source_other_text: GenfamiltEditData.source_other_text.trim() }
-          : {}),
+        ...(buildSourceOtherTextForApi(GenfamiltEditData)
+          ? { source_other_text: buildSourceOtherTextForApi(GenfamiltEditData) }
+          : { source_other_text: "" }),
         family_reaction: GenfamiltEditData.family_reaction,
         first_action_when_known: GenfamiltEditData.first_action_when_known,
         pattern_of_use: GenfamiltEditData.pattern_of_use,
@@ -2804,7 +2952,7 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
         sociality_living: GenfamiltEditData.sociality_living,
         high_risk_behavior: GenfamiltEditData.high_risk_behavior,
         impact_of_movies: GenfamiltEditData.impact_of_movies,
-        abuse_history: GenfamiltEditData.abuse_history,
+        ...buildAbuseHistoryPayload(GenfamiltEditData.abuse_history),
       },
 
       education_employment: {
@@ -2819,9 +2967,9 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
 
       social_behavior: {
         social_behavior: GenfamiltEditData.social_behavior,
-        with_whom_spend_time: GenfamiltEditData.with_whom_spend_time,
+        ...buildFreeTimePayload(GenfamiltEditData.with_whom_spend_time),
         number_of_friends: GenfamiltEditData.number_of_friends,
-        friends_social_status: GenfamiltEditData.friends_social_status,
+        friends_social_status: "NA",
         substance_dependent_friends: GenfamiltEditData.substance_dependent_friends,
         well_wisher_person: GenfamiltEditData.well_wisher_person,
       },
@@ -3127,6 +3275,10 @@ console.log(latestGenFamilyData.substance_use_dependency)
   
       setGenfamilyEditData({
         ...latestGenFamilyData?.gen_family,   // basic info
+        living_situation: combineLivingSituationFromApi(
+          latestGenFamilyData?.gen_family?.living_situation,
+          latestGenFamilyData?.gen_family?.living_situation_others
+        ),
 
       
         treatment_records: latestGenFamilyData.treatment_history?.treatment_records || [],
@@ -3139,15 +3291,24 @@ console.log(latestGenFamilyData.substance_use_dependency)
         ...latestGenFamilyData?.family_info,
         ...latestGenFamilyData?.family_members,
         ...latestGenFamilyData?.childhood_history,
+        abuse_history: combineAbuseHistoryFromApi(
+          latestGenFamilyData?.childhood_history?.abuse_history,
+          latestGenFamilyData?.childhood_history?.childhood_history_description
+        ),
         ...latestGenFamilyData?.education_employment,
         ...latestGenFamilyData?.social_behavior,
+        with_whom_spend_time: combineFreeTimeFromApi(
+          latestGenFamilyData?.social_behavior?.with_whom_spend_time,
+          latestGenFamilyData?.social_behavior?.with_whom_spend_time_others
+        ),
         number_of_friends: [
           latestGenFamilyData?.social_behavior?.number_of_friends,
           latestGenFamilyData?.social_behavior?.friends_social_status,
         ]
           .map((v) => String(v || "").trim())
-          .filter(Boolean)
+          .filter((v) => v && v.toUpperCase() !== "NA" && v.toUpperCase() !== "N/A")
           .join(" | "),
+        friends_social_status: "NA",
         ...latestGenFamilyData?.legal_history,
         ...latestGenFamilyData?.consent_info,
 
@@ -3159,13 +3320,14 @@ console.log(latestGenFamilyData.substance_use_dependency)
       
         // ✅ Substance Use Dependency mapping added
         ...latestGenFamilyData.substance_use_dependency,
-        source_self_earnings:
-          latestGenFamilyData.substance_use_dependency?.source_self_earnings ||
+        ...parseSourceOtherFromApi(
+          latestGenFamilyData.substance_use_dependency?.source_other_text,
+          latestGenFamilyData.substance_use_dependency?.source_self_earnings,
           loadLocalGenFamilyExtra(
             latestGenFamilyData?.gen_family?.user_id,
             latestGenFamilyData?.gen_family?.gen_fam_id
-          ).source_self_earnings ||
-          "No",
+          ).source_self_earnings
+        ),
         
          
       
@@ -3237,7 +3399,7 @@ console.log(latestGenFamilyData.substance_use_dependency)
         form_fill_date: GenfamiltEditData.form_fill_date,
         occupational_status: GenfamiltEditData.occupational_status,
         marital_status: GenfamiltEditData.marital_status,
-        living_situation: GenfamiltEditData.living_situation,
+        ...buildLivingSituationPayload(GenfamiltEditData.living_situation),
         religion: GenfamiltEditData.religion,
         // entry_id: GenfamiltEditData.entry_id,
         // visit_no: GenfamiltEditData.visit_no,
@@ -3257,7 +3419,6 @@ console.log(latestGenFamilyData.substance_use_dependency)
         daily_spent_amount: GenfamiltEditData.daily_spent_amount,
         patient_monthly_income: GenfamiltEditData.patient_monthly_income,
         family_monthly_income: GenfamiltEditData.family_monthly_income,
-        source_self_earnings: GenfamiltEditData.source_self_earnings || "No",
         source_family: GenfamiltEditData.source_family,
         source_friends: GenfamiltEditData.source_friends,
         source_borrowings: GenfamiltEditData.source_borrowings,
@@ -3266,9 +3427,9 @@ console.log(latestGenFamilyData.substance_use_dependency)
         source_by_bluff: GenfamiltEditData.source_by_bluff,
         source_illegal: GenfamiltEditData.source_illegal,
         source_any_other: GenfamiltEditData.source_any_other,
-        ...(GenfamiltEditData.source_any_other === "Yes" && GenfamiltEditData.source_other_text && GenfamiltEditData.source_other_text.trim() !== ""
-          ? { source_other_text: GenfamiltEditData.source_other_text.trim() }
-          : {}),
+        ...(buildSourceOtherTextForApi(GenfamiltEditData)
+          ? { source_other_text: buildSourceOtherTextForApi(GenfamiltEditData) }
+          : { source_other_text: "" }),
         family_reaction: GenfamiltEditData.family_reaction,
         first_action_when_known: GenfamiltEditData.first_action_when_known,
         pattern_of_use: GenfamiltEditData.pattern_of_use,
@@ -3336,7 +3497,7 @@ console.log(latestGenFamilyData.substance_use_dependency)
         sociality_living: GenfamiltEditData.sociality_living,
         high_risk_behavior: GenfamiltEditData.high_risk_behavior,
         impact_of_movies: GenfamiltEditData.impact_of_movies,
-        abuse_history: GenfamiltEditData.abuse_history,
+        ...buildAbuseHistoryPayload(GenfamiltEditData.abuse_history),
       },
 
       education_employment: {
@@ -3351,9 +3512,9 @@ console.log(latestGenFamilyData.substance_use_dependency)
 
       social_behavior: {
         social_behavior: GenfamiltEditData.social_behavior,
-        with_whom_spend_time: GenfamiltEditData.with_whom_spend_time,
+        ...buildFreeTimePayload(GenfamiltEditData.with_whom_spend_time),
         number_of_friends: GenfamiltEditData.number_of_friends,
-        friends_social_status: GenfamiltEditData.friends_social_status,
+        friends_social_status: "NA",
         substance_dependent_friends: GenfamiltEditData.substance_dependent_friends,
         well_wisher_person: GenfamiltEditData.well_wisher_person,
       },

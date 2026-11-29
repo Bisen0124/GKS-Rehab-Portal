@@ -155,7 +155,13 @@ function FDA() {
         return response.json();
       })
       .then((res) => {
-        const fdaPatient = res.entries || [];
+        const fdaPatient = Array.isArray(res?.data)
+          ? res.data
+          : Array.isArray(res?.entries)
+          ? res.entries
+          : Array.isArray(res?.data?.entries)
+          ? res.data.entries
+          : [];
 
         const formattedFDAPatient = fdaPatient.map((item) => ({
           fda_id: item.fda_id,
@@ -178,6 +184,9 @@ function FDA() {
           increasing_tolerance: item.increasing_tolerance,
           experiencing_withdrawal: item.experiencing_withdrawal,
           addiction_severity_rating: item.addiction_severity_rating,
+          asi_total_count: item.asi_total_count,
+          diagnose: item.diagnose,
+          action: item.action,
           remarks: item.remarks,
 
           prepared_by: item.prepared_by,
@@ -353,9 +362,14 @@ function FDA() {
     setviewDADataModal(false);
   };
 
-  //Accepting fda form data state
+  //Accepting fda form data state (default all 10 ASI rows to "No" so user only toggles "Yes" items)
+  const defaultAddictionValues = fdaAdsiction.reduce((acc, { key }) => {
+    acc[key] = "No";
+    return acc;
+  }, {});
+
   const initialFDAFormData = {
-    addiction: {},
+    addiction: { ...defaultAddictionValues },
     remarks: "",
     prepared_by: "",
     dateOfAssessment: new Date(),
@@ -518,10 +532,6 @@ function FDA() {
         label: getTranslation("Prepared By / द्वारा तैयार", lang),
         value: formData.prepared_by,
       },
-      ...fdaAdsiction.map(({ key, label }) => ({
-        label: getTranslation(label, lang),
-        value: formData.addiction?.[key],
-      })),
     ];
 
     if (!validateCompulsoryFields(compulsoryFieldDefinitions, lang)) {
@@ -529,15 +539,19 @@ function FDA() {
     }
 
     setIsLoading(true); // Start loader
-  
+
+    const normalizedAddiction = { ...defaultAddictionValues, ...(formData.addiction || {}) };
+
     const payload = {
       user_id: selectedUser?.user_id, // ✅ corrected
       date_of_assessment: formData.dateOfAssessment?.toISOString(),
       substance_type_id: 1,
-      addiction_severity_rating: Object.values(formData.addiction || {}).filter((v) => v === "Yes").length,
+      ...buildAsiBackendFields(
+        Object.values(normalizedAddiction).filter((v) => v === "Yes").length
+      ),
       remarks: formData.remarks,
       prepared_by: formData.prepared_by,
-      ...formData.addiction,
+      ...normalizedAddiction,
     };
   
     try {
@@ -638,7 +652,7 @@ const [FDAReadmissionModal, setFDAReadmissionModal] = useState(false);
         return;
       }
 
-      const latestAssessment = data.assessment || data;
+      const latestAssessment = data?.data || data?.assessment || data;
 
       if (!latestAssessment) {
         console.warn("No assessment found for this FDA ID.");
@@ -690,10 +704,6 @@ const [FDAReadmissionModal, setFDAReadmissionModal] = useState(false);
         label: getTranslation("Prepared By / द्वारा तैयार", lang),
         value: FDAEditData?.prepared_by,
       },
-      ...fdaAdsiction.map(({ key, label }) => ({
-        label: getTranslation(label, lang),
-        value: FDAEditData?.addictionSeverity?.[key],
-      })),
     ];
 
     if (!validateCompulsoryFields(compulsoryFieldDefinitions, lang)) {
@@ -702,21 +712,28 @@ const [FDAReadmissionModal, setFDAReadmissionModal] = useState(false);
 
     setIsLoading(true); // Start loading
 
+    const normalizedReadmAddiction = {
+      ...defaultAddictionValues,
+      ...(FDAEditData?.addictionSeverity || {}),
+    };
+
     const payload = {
       user_id: FDAEditData.user_id,
       date_of_assessment: FDAEditData?.date_of_assessment || null,
       substance_type_id: 1,
-      desire_to_quit: FDAEditData?.addictionSeverity?.desire_to_quit,
-      lack_control: FDAEditData?.addictionSeverity?.lack_control,
-      lack_responsibility: FDAEditData?.addictionSeverity?.lack_responsibility,
-      time_purchasing_using: FDAEditData?.addictionSeverity?.time_purchasing_using,
-      cravings: FDAEditData?.addictionSeverity?.cravings,
-      relationship_problems: FDAEditData?.addictionSeverity?.relationship_problems,
-      using_dangerously: FDAEditData?.addictionSeverity?.using_dangerously,
-      losing_interest: FDAEditData?.addictionSeverity?.losing_interest,
-      increasing_tolerance: FDAEditData?.addictionSeverity?.increasing_tolerance,
-      experiencing_withdrawal: FDAEditData?.addictionSeverity?.experiencing_withdrawal,
-      addiction_severity_rating: Object.values(FDAEditData?.addictionSeverity || {}).filter((v) => v === "Yes").length,
+      desire_to_quit: normalizedReadmAddiction.desire_to_quit || "No",
+      lack_control: normalizedReadmAddiction.lack_control || "No",
+      lack_responsibility: normalizedReadmAddiction.lack_responsibility || "No",
+      time_purchasing_using: normalizedReadmAddiction.time_purchasing_using || "No",
+      cravings: normalizedReadmAddiction.cravings || "No",
+      relationship_problems: normalizedReadmAddiction.relationship_problems || "No",
+      using_dangerously: normalizedReadmAddiction.using_dangerously || "No",
+      losing_interest: normalizedReadmAddiction.losing_interest || "No",
+      increasing_tolerance: normalizedReadmAddiction.increasing_tolerance || "No",
+      experiencing_withdrawal: normalizedReadmAddiction.experiencing_withdrawal || "No",
+      ...buildAsiBackendFields(
+        Object.values(normalizedReadmAddiction).filter((v) => v === "Yes").length
+      ),
       remarks: FDAEditData?.remarks || "",
       prepared_by: FDAEditData?.prepared_by || ""
     };
@@ -807,7 +824,7 @@ const [FDAReadmissionModal, setFDAReadmissionModal] = useState(false);
 
       let data = await response.json();
 
-      if (!response.ok || !data.assessment) {
+      if (!response.ok || (!data?.data && !data?.assessment)) {
         const fallback = await fetch(
           `https://gks-yjdc.onrender.com/api/fda/assessment/${FDAID}`,
           {
@@ -890,6 +907,17 @@ const [FDAReadmissionModal, setFDAReadmissionModal] = useState(false);
       return ASI_SCALE_ROWS.find((row) => n >= row.min && n <= row.max) || ASI_SCALE_ROWS[0];
     };
 
+    const buildAsiBackendFields = (score) => {
+      const count = Math.max(0, Math.min(10, Number(score) || 0));
+      const matched = getAsiScaleMatch(count);
+      return {
+        addiction_severity_rating: count,
+        asi_total_count: count,
+        diagnose: getTranslation(matched.diagnose, "en"),
+        action: getTranslation(matched.action, "en"),
+      };
+    };
+
     const getAsiScoreFromViewData = (rec) => {
       if (!rec) return 0;
       const keys = [
@@ -906,6 +934,10 @@ const [FDAReadmissionModal, setFDAReadmissionModal] = useState(false);
       ];
       const yesCount = keys.filter((k) => rec[k] === "Yes" || rec[k] === "हाँ").length;
       if (yesCount > 0) return yesCount;
+      if (rec.asi_total_count !== null && rec.asi_total_count !== undefined && rec.asi_total_count !== "") {
+        const parsedAsi = Number(rec.asi_total_count);
+        if (Number.isFinite(parsedAsi) && parsedAsi >= 0) return parsedAsi;
+      }
       const numericRating = Number(rec.addiction_severity_rating);
       return Number.isFinite(numericRating) && numericRating >= 0 ? numericRating : 0;
     };
@@ -1095,7 +1127,7 @@ const [FDAReadmissionModal, setFDAReadmissionModal] = useState(false);
           return;
         }
   
-        const latestAssessment = data.assessment || data;
+        const latestAssessment = data?.data || data?.assessment || data;
   
         if (!latestAssessment) {
           console.warn("No assessment found for this FDA ID.");
@@ -1148,10 +1180,6 @@ const [FDAReadmissionModal, setFDAReadmissionModal] = useState(false);
           label: getTranslation("Prepared By / द्वारा तैयार", lang),
           value: FDAEditData?.prepared_by,
         },
-        ...fdaAdsiction.map(({ key, label }) => ({
-          label: getTranslation(label, lang),
-          value: FDAEditData?.addictionSeverity?.[key],
-        })),
       ];
 
       if (!validateCompulsoryFields(compulsoryFieldDefinitions, lang)) {
@@ -1160,22 +1188,29 @@ const [FDAReadmissionModal, setFDAReadmissionModal] = useState(false);
     
       console.log("FDAEditData.fda_id:", viewFDAData.fda_id);
       setIsLoading(true);
+
+      const normalizedEditAddiction = {
+        ...defaultAddictionValues,
+        ...(FDAEditData?.addictionSeverity || {}),
+      };
   
       const payload = {
         // user_id: FDAEditData.user_id,
         // date_of_assessment: FDAEditData?.date_of_assessment || null,
         // substance_type_id: 1,
-        desire_to_quit: FDAEditData?.addictionSeverity?.desire_to_quit,
-        lack_control: FDAEditData?.addictionSeverity?.lack_control,
-        lack_responsibility: FDAEditData?.addictionSeverity?.lack_responsibility,
-        time_purchasing_using: FDAEditData?.addictionSeverity?.time_purchasing_using,
-        cravings: FDAEditData?.addictionSeverity?.cravings,
-        relationship_problems: FDAEditData?.addictionSeverity?.relationship_problems,
-        using_dangerously: FDAEditData?.addictionSeverity?.using_dangerously,
-        losing_interest: FDAEditData?.addictionSeverity?.losing_interest,
-        increasing_tolerance: FDAEditData?.addictionSeverity?.increasing_tolerance,
-        experiencing_withdrawal: FDAEditData?.addictionSeverity?.experiencing_withdrawal,
-        addiction_severity_rating: Object.values(FDAEditData?.addictionSeverity || {}).filter((v) => v === "Yes").length,
+        desire_to_quit: normalizedEditAddiction.desire_to_quit || "No",
+        lack_control: normalizedEditAddiction.lack_control || "No",
+        lack_responsibility: normalizedEditAddiction.lack_responsibility || "No",
+        time_purchasing_using: normalizedEditAddiction.time_purchasing_using || "No",
+        cravings: normalizedEditAddiction.cravings || "No",
+        relationship_problems: normalizedEditAddiction.relationship_problems || "No",
+        using_dangerously: normalizedEditAddiction.using_dangerously || "No",
+        losing_interest: normalizedEditAddiction.losing_interest || "No",
+        increasing_tolerance: normalizedEditAddiction.increasing_tolerance || "No",
+        experiencing_withdrawal: normalizedEditAddiction.experiencing_withdrawal || "No",
+        ...buildAsiBackendFields(
+          Object.values(normalizedEditAddiction).filter((v) => v === "Yes").length
+        ),
         remarks: FDAEditData?.remarks || "",
         prepared_by: FDAEditData?.prepared_by || ""
       };

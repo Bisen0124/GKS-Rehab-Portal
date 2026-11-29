@@ -510,10 +510,6 @@ function SUD() {
                 label: getTranslation("Consent / सहमति", lang),
                 value: formData.consent,
             },
-            {
-                label: getTranslation("Signature / हस्ताक्षर", lang),
-                value: formData.SUDsignature,
-            },
         ];
 
         if (!validateCompulsoryFields(compulsoryFieldDefinitions, lang)) {
@@ -728,10 +724,6 @@ function SUD() {
                 label: getTranslation("Consent / सहमति", lang),
                 value: SUDselectedUser?.consent,
             },
-            {
-                label: getTranslation("Signature / हस्ताक्षर", lang),
-                value: SUDselectedUser?.signature,
-            },
         ];
 
         if (!validateCompulsoryFields(compulsoryFieldDefinitions, lang)) {
@@ -928,10 +920,6 @@ function SUD() {
             {
                 label: getTranslation("Consent / सहमति", lang),
                 value: SUDselectedUser?.consent,
-            },
-            {
-                label: getTranslation("Signature / हस्ताक्षर", lang),
-                value: SUDselectedUser?.signature,
             },
         ];
 
