@@ -518,13 +518,24 @@ function SUD() {
 
         setIsLoading(true); // Start loader
 
+        const resolvedUserObj = Array.isArray(selectedUser) ? selectedUser[0] : selectedUser;
+        const resolvedUserId =
+            resolvedUserObj?.user_id ||
+            resolvedUserObj?.id ||
+            currentSUDUserId;
+
+        const formattedDate =
+            formData.sudDateOfAssessment instanceof Date && !isNaN(formData.sudDateOfAssessment.getTime())
+                ? formData.sudDateOfAssessment.toISOString().split("T")[0]
+                : formData.sudDateOfAssessment;
+
         const payload = {
-            user_id: selectedUser[0]?.user_id,
-            date_of_assessment: formData.sudDateOfAssessment,
-            patient_name: selectedUser[0]?.name,
+            user_id: resolvedUserId ? Number(resolvedUserId) : undefined,
+            date_of_assessment: formattedDate,
+            patient_name: resolvedUserObj?.name || resolvedUserObj?.patient_name || "",
             substance_details: substances,
             consent: formData.consent,
-            signature: formData.SUDsignature
+            signature: formData.SUDsignature || "",
         };
 
         console.log("Submitting data to API:", payload);
