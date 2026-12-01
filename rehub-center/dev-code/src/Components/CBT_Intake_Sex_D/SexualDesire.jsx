@@ -567,8 +567,13 @@ function SexualDesire() {
 
     setIsLoading(true);
 
+    const resolvedSDUserId =
+      (Array.isArray(selectedUser)
+        ? selectedUser[0]?.user_id || selectedUser[0]?.id
+        : selectedUser?.user_id || selectedUser?.id) || currentSDUserId;
+
     const payload = {
-      user_id: selectedUser[0]?.user_id, // from PatientCommonInfo
+      user_id: resolvedSDUserId ? Number(resolvedSDUserId) : undefined, // from PatientCommonInfo
       date_of_assessment: startDateOfAssessment
         ? startDateOfAssessment.toISOString().split("T")[0]
         : "",
@@ -738,7 +743,13 @@ function SexualDesire() {
     setIsLoading(true);
 
     const payload = {
-      user_id: selectedUser[0]?.user_id || prefillSDdata?.user_id || "",
+      user_id:
+        (Array.isArray(selectedUser)
+          ? selectedUser[0]?.user_id || selectedUser[0]?.id
+          : selectedUser?.user_id || selectedUser?.id) ||
+        prefillSDdata?.user_id ||
+        currentSDUserId ||
+        "",
 
       date_of_assessment: startDateOfAssessment
         ? startDateOfAssessment.toISOString().split("T")[0]

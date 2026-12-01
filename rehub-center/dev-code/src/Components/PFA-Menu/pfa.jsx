@@ -1249,7 +1249,10 @@ const tablePFAPatientListColumns = [
     const validatedDependentArray = await ensureBranchDependentTypesExist(parsedDependentTo);
 
     const payload = {
-      user_id: selectedUser[0].user_id,
+      user_id:
+        (Array.isArray(selectedUser)
+          ? selectedUser[0]?.user_id || selectedUser[0]?.id
+          : selectedUser?.user_id || selectedUser?.id) || undefined,
       // date_of_admission: formData.dateOfAdmission?.toISOString(),
       date_of_assessment: formData.dateOfAssessment?.toISOString(),
       dependent_to: validatedDependentArray,

@@ -2313,7 +2313,10 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
 
     console.log("Gen Form Data: ", formData);
     const payload = {
-      user_id: selectedUser[0].user_id,
+      user_id:
+        (Array.isArray(selectedUser)
+          ? selectedUser[0]?.user_id || selectedUser[0]?.id
+          : selectedUser?.user_id || selectedUser?.id) || undefined,
 
       gen_family: {
         uid: formData.genUID || selectedUser?.[0]?.gks_id || "",

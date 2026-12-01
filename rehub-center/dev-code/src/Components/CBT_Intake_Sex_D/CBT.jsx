@@ -212,6 +212,7 @@ function CBT() {
   };
 
   //Registered Patient data
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [data, setData] = useState([]);
   const [stillLoading, setstillLoading] = useState(true);
   useEffect(() => {
@@ -275,7 +276,7 @@ function CBT() {
         console.error("Error fetching PFA user data:", error);
         setstillLoading(true);
       });
-  }, [selectedBranch]);
+  }, [selectedBranch, refreshTrigger]);
 
 
   //Getting registred patient data into table row 
@@ -376,53 +377,66 @@ function CBT() {
         return response.json();
       })
       .then((res) => {
-        const entries = res.entries || [];
+        const entries = Array.isArray(res?.entries)
+          ? res.entries
+          : Array.isArray(res?.data)
+          ? res.data
+          : [];
 
         console.log("CBT Response =>", res);
 
-        const formatted = entries.map((entry) => {
-          const admitDate = entry.admit_date ? new Date(entry.admit_date) : null;
-          const CBTDate = entry.date_of_assessment ? new Date(entry.date_of_assessment) : null;
+        const formatted = entries
+          .map((entry) => {
+            const isCompleted =
+              Boolean(entry.cbt_id) ||
+              String(entry.status || "").toLowerCase() === "completed";
 
-          let userStatus = <p className="badge bg-warning text-dark p-2">{getTranslation("Pending/लंबित",lang)}</p>;
-          if (admitDate && CBTDate && admitDate < CBTDate) {
-            userStatus = <p className="badge bg-success p-2">{getTranslation("Completed/पुरा होना।",lang)}</p>;
-          }
+            const userStatus = isCompleted ? (
+              <p className="badge bg-success p-2 mb-0">
+                {getTranslation("Completed/पूर्ण", lang)}
+              </p>
+            ) : (
+              <p className="badge bg-warning text-dark p-2 mb-0">
+                {getTranslation("Pending/लंबित", lang)}
+              </p>
+            );
 
-          const dischargeStatusText = entry.discharge_status === 1 ? "Discharged" : "Not Discharged";
+            const dischargeStatusVal =
+              entry.entry?.discharge_status ?? entry.discharge_status ?? 0;
+            const dischargeStatusText =
+              dischargeStatusVal === 1 ? "Discharged" : "Not Discharged";
 
-          return {
-            id: entry.user?.user_id || "N/A",
-            gks_id: entry.user?.gks_id || "N/A",
-            name: entry.user?.name || "N/A",
-            status: userStatus,
-            dischargeStatus: entry.entry?.discharge_status || 0,
-            dischargeStatusText: dischargeStatusText,
-            isReadmission: false, // still assuming
-            recent_sda_id: entry.cbt_id || "N/A",
-            ward: entry.entry?.ward_name || "N/A",
-            phone: entry.user?.phone || "N/A",
-            email: entry.user?.email || "N/A",
-            cbt_id:entry?.cbt_id || "N/A",
-          };
-        });
+            return {
+              id: entry.user?.user_id || entry.user_id || "N/A",
+              gks_id: entry.user?.gks_id || entry.gks_id || "N/A",
+              name: entry.user?.name || entry.name || entry.patient_name || "N/A",
+              status: userStatus,
+              dischargeStatus: dischargeStatusVal,
+              dischargeStatusText: dischargeStatusText,
+              isReadmission: false,
+              recent_sda_id: entry.cbt_id || "N/A",
+              ward: entry.entry?.ward_name || entry.ward_name || "N/A",
+              phone: entry.user?.phone || entry.phone || "N/A",
+              email: entry.user?.email || entry.email || "N/A",
+              cbt_id: entry?.cbt_id || "N/A",
+            };
+          })
+          .sort((a, b) => (Number(b.cbt_id) || 0) - (Number(a.cbt_id) || 0));
 
-        setTimeout(() => {
-          setDataSecondTbl(formatted);
-          setFilteredSecondTblData(formatted);
-          setstillLoading(false);
-        }, 1000);
+        setDataSecondTbl(formatted);
+        setFilteredSecondTblData(formatted);
+        setstillLoading(false);
       })
       .catch((error) => {
-        console.error("Error fetching SDA entries:", error);
-        setstillLoading(true);
+        console.error("Error fetching CBT entries:", error);
+        setstillLoading(false);
       });
-  }, [selectedBranch]);
+  }, [selectedBranch, refreshTrigger]);
 
 
   //Getting registred patient data into table row 
   const tableColumnsSecoundTbl = [
-    { name: "Cognitive Behavioral Test ID/ संज्ञानात्मक व्यवहार परीक्षण ID", selector: (row) => row.cbt_id, sortable: true, center: true },
+    { name: getTranslation("Cognitive Behavioral Test ID / संज्ञानात्मक व्यवहार परीक्षण ID", lang), selector: (row) => row.cbt_id, sortable: true, center: true },
     { name: `${getTranslation('GKS ID/GKS आईडी' , lang)}`, selector: (row) => row.gks_id, sortable: true, center: true },
     {
       name: `${getTranslation('Patient name/रोगी का नाम' , lang)}`,
@@ -593,8 +607,13 @@ function CBT() {
 
     setIsLoading(true);
 
+    const resolvedCBTUserId =
+      (Array.isArray(selectedUser)
+        ? selectedUser[0]?.user_id || selectedUser[0]?.id
+        : selectedUser?.user_id || selectedUser?.id) || currentCBTUserId;
+
     const payload = {
-      user_id: selectedUser[0]?.user_id, // From PatientCommonInfo
+      user_id: resolvedCBTUserId ? Number(resolvedCBTUserId) : undefined, // From PatientCommonInfo
       date_of_assessment: startDateOfAssessment
         ? startDateOfAssessment.toISOString().split("T")[0]
         : "",
@@ -651,6 +670,7 @@ function CBT() {
       const userTargetId = selectedUser?.[0]?.user_id || selectedUser?.user_id || selectedUser?.id || currentCBTUserId;
       clearDraft("cbt", userTargetId);
       setDraftTimestamp(null);
+      setRefreshTrigger((prev) => prev + 1);
 
       Swal.fire({
         icon: "success",
@@ -839,6 +859,7 @@ function CBT() {
         title: getTranslation("CBT Readmission Assessment Success!/सीबीटी पुनः प्रवेश मूल्यांकन सफल!",lang),
         text: getTranslation("CBT Readmission Assessment Created successfully/CBT पुनः प्रवेश मूल्यांकन सफलतापूर्वक बनाया गया",lang),
       }).then(() => {
+        setRefreshTrigger((prev) => prev + 1);
         setCBTpreefillModal(false); // Close the modal
       });
     } catch (error) {
@@ -1109,6 +1130,7 @@ const token = localStorage.getItem("Authorization");
       title: getTranslation("CBT Assessment Update!/सीबीटी मूल्यांकन अद्यतन!",lang),
       text: getTranslation("CBT Assessment has been update/सीबीटी मूल्यांकन अद्यतन किया गया है/सीबीटी मूल्यांकन अद्यतन/सीबीटी मूल्यांकन अद्यतन किया गया है",lang),
     }).then(() => {
+      setRefreshTrigger((prev) => prev + 1);
       setCBTindividuallUpdateDataModal(false); // Close the modal
     });
   } catch (error) {
