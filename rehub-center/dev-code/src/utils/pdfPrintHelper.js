@@ -65,8 +65,32 @@ function findCleanBreakY(ctx, width, targetY, totalHeight, searchBand = 120) {
 }
 
 /**
- * Captures `element` at crisp 2x resolution and slices it into clean A4 page JPEGs
- * that never slice through card headers or text lines.
+ * Checks whether a sliced canvas page is completely blank white (> 99.8% white pixels)
+ * so blank sheets are never sent to Print Preview or Download PDF.
+ */
+function isSliceBlank(ctx, width, height) {
+  if (width <= 0 || height <= 0) return true;
+  const imgData = ctx.getImageData(0, 0, width, height).data;
+  const stepX = 8;
+  const stepY = 8;
+  let nonWhite = 0;
+  let sampled = 0;
+  for (let y = 0; y < height; y += stepY) {
+    const rowOffset = y * width * 4;
+    for (let x = 0; x < width; x += stepX) {
+      const idx = rowOffset + x * 4;
+      if (imgData[idx] < 245 || imgData[idx + 1] < 245 || imgData[idx + 2] < 245) {
+        nonWhite++;
+      }
+      sampled++;
+    }
+  }
+  return sampled > 0 && nonWhite / sampled < 0.002;
+}
+
+/**
+ * Captures `element` by cloning it into an un-scrolled top-left container (100% immune
+ * to modal scroll position and window.scrollY), then slices into clean A4 page JPEGs.
  */
 async function captureElementAsA4Pages(element, options = {}) {
   const {
@@ -74,21 +98,53 @@ async function captureElementAsA4Pages(element, options = {}) {
     singlePageFitThreshold = 1.18,
   } = options;
 
-  const hadPdfScale = element.classList.contains("pdf-scale");
-  if (!hadPdfScale) {
-    element.classList.add("pdf-scale");
-  }
+  const origWidth = Math.max(element.offsetWidth || 0, element.scrollWidth || 0, 960);
+
+  // Clone into a fresh off-screen container anchored at top:0 so modal scroll & window.scrollY
+  // NEVER push the top of the report into blank white space.
+  const cloneHost = document.createElement("div");
+  cloneHost.style.position = "absolute";
+  cloneHost.style.top = "0";
+  cloneHost.style.left = "-99999px";
+  cloneHost.style.width = `${origWidth}px`;
+  cloneHost.style.background = "#ffffff";
+  cloneHost.style.overflow = "visible";
+  cloneHost.style.height = "auto";
+  cloneHost.style.maxHeight = "none";
+  cloneHost.style.zIndex = "-1";
+  cloneHost.setAttribute("aria-hidden", "true");
+
+  const cloneEl = element.cloneNode(true);
+  cloneEl.classList.add("pdf-scale");
+  cloneEl.style.width = `${origWidth}px`;
+  cloneEl.style.maxHeight = "none";
+  cloneEl.style.height = "auto";
+  cloneEl.style.overflow = "visible";
+  cloneEl.style.margin = "0";
+  cloneHost.appendChild(cloneEl);
+  document.body.appendChild(cloneHost);
 
   let canvas;
   let domBreaks = [];
   try {
-    const origRect = element.getBoundingClientRect();
-    canvas = await html2canvas(element, {
+    // Allow layout to settle on the cloned tree
+    await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+
+    const captureW = Math.max(cloneEl.scrollWidth, cloneEl.offsetWidth, origWidth);
+    const captureH = Math.max(cloneEl.scrollHeight, cloneEl.offsetHeight, 100);
+
+    canvas = await html2canvas(cloneEl, {
       scale: 2,
       useCORS: true,
       allowTaint: false,
-      scrollY: -window.scrollY,
+      x: 0,
+      y: 0,
       scrollX: 0,
+      scrollY: 0,
+      width: captureW,
+      height: captureH,
+      windowWidth: captureW,
+      windowHeight: captureH,
       backgroundColor: "#ffffff",
       logging: false,
       ignoreElements: (el) => {
@@ -100,11 +156,12 @@ async function captureElementAsA4Pages(element, options = {}) {
         return false;
       },
     });
-    const scaleY = origRect.height > 0 ? canvas.height / origRect.height : 2;
-    domBreaks = collectSafeDomBreaks(element, scaleY);
+
+    const scaleY = captureH > 0 ? canvas.height / captureH : 2;
+    domBreaks = collectSafeDomBreaks(cloneEl, scaleY);
   } finally {
-    if (!hadPdfScale) {
-      element.classList.remove("pdf-scale");
+    if (cloneHost.parentNode) {
+      cloneHost.parentNode.removeChild(cloneHost);
     }
   }
 
@@ -163,7 +220,7 @@ async function captureElementAsA4Pages(element, options = {}) {
       const sliceCanvas = document.createElement("canvas");
       sliceCanvas.width = canvasWidth;
       sliceCanvas.height = sliceHeight;
-      const sliceCtx = sliceCanvas.getContext("2d");
+      const sliceCtx = sliceCanvas.getContext("2d", { willReadFrequently: true });
       sliceCtx.fillStyle = "#ffffff";
       sliceCtx.fillRect(0, 0, canvasWidth, sliceHeight);
       sliceCtx.drawImage(
@@ -178,11 +235,13 @@ async function captureElementAsA4Pages(element, options = {}) {
         sliceHeight
       );
 
-      pageImages.push({
-        dataUrl: sliceCanvas.toDataURL("image/jpeg", 0.96),
-        widthPx: canvasWidth,
-        heightPx: sliceHeight,
-      });
+      if (!isSliceBlank(sliceCtx, canvasWidth, sliceHeight)) {
+        pageImages.push({
+          dataUrl: sliceCanvas.toDataURL("image/jpeg", 0.96),
+          widthPx: canvasWidth,
+          heightPx: sliceHeight,
+        });
+      }
       currentY += sliceHeight;
     }
   }
@@ -245,7 +304,6 @@ export async function printElementAsPdf(element, options = {}) {
 
   return new Promise((resolve) => {
     const iframe = document.createElement("iframe");
-    // Keep full A4 dimensions off-screen (NOT 0x0) so Chrome/Windows paints all images before print preview
     iframe.style.position = "fixed";
     iframe.style.left = "-10000px";
     iframe.style.top = "0";

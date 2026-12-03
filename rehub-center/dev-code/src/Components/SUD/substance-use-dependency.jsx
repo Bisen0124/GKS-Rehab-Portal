@@ -215,8 +215,15 @@ function SUD() {
             cell: (row) => {
                 // Hide all actions if discharged
                 if (row.dischargeStatus === 1) {
-                    return null;
-                }
+          return (
+            <span
+              className="badge bg-light text-secondary border px-2 py-1"
+              style={{ fontSize: "11.5px", fontWeight: 500 }}
+            >
+              {getTranslation("Previous step is pending / पिछला चरण लंबित है", lang)}
+            </span>
+          );
+        }
                 return (
                     <ActionButtonsGroup>
                         <TableActionButton
@@ -644,9 +651,7 @@ function SUD() {
 
             setSUDselectedUser({
                 user_id: latestAssessment.user_id,
-                date_of_assessment: latestAssessment.date_of_assessment
-                    ? parseDateString(latestAssessment.date_of_assessment)
-                    : "",
+                date_of_assessment: new Date(), // Always default readmission to current date
                 substance_details: latestAssessment.substance_details.map((item) => ({
                     substance_id: item.substance_id,
                     substance_name: item.substance_name,

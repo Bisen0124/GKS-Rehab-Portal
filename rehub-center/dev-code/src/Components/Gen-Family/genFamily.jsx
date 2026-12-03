@@ -673,7 +673,14 @@ function GenFamily() {
       cell: (row) => {
         // Hide all actions if discharged
         if (row.dischargeStatus === 1) {
-          return null;
+          return (
+            <span
+              className="badge bg-light text-secondary border px-2 py-1"
+              style={{ fontSize: "11.5px", fontWeight: 500 }}
+            >
+              {getTranslation("Previous step is pending / पिछला चरण लंबित है", lang)}
+            </span>
+          );
         }
 
         return (
@@ -688,8 +695,8 @@ function GenFamily() {
             {row.dischargeStatus === 0 && row.isReadmission === 1 && (
               <TableActionButton
                 type="edit"
-                onClick={() => handleGenEditPreeFillData(row.recentGenfamID)}
-                title={getTranslation("Readmission PFA/पुनः प्रवेश पीएफए", lang)}
+                onClick={() => handleGenEditPreeFillData(row)}
+                title={getTranslation("Readmission Gen Family / पुनः प्रवेश सामान्य परिवार", lang)}
               />
             )}
 
@@ -1555,11 +1562,44 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
     { value: "Pre Mature", label: "Pre Mature / प्रीमैच्योर" },
   ];
 
-  const renderBirthConditionsField = (currentVal, onChangeVal, idPrefix = "create") => {
-    const selectedVals = String(currentVal || "")
+  const combineBirthConditionsFromApi = (rawVal) => {
+    if (Array.isArray(rawVal)) {
+      return Array.from(
+        new Set(
+          rawVal
+            .map((s) => String(s || "").trim())
+            .filter((s) => s && s.toLowerCase() !== "none")
+        )
+      ).join(", ");
+    }
+    return String(rawVal || "")
       .split(",")
       .map((s) => s.trim())
-      .filter(Boolean);
+      .filter((s) => s && s.toLowerCase() !== "none")
+      .join(", ");
+  };
+
+  const buildBirthConditionsPayload = (rawVal) => {
+    const items = Array.isArray(rawVal)
+      ? rawVal.map((s) => String(s || "").trim())
+      : String(rawVal || "")
+          .split(",")
+          .map((s) => s.trim());
+    const uniqueNonEmpty = Array.from(new Set(items.filter(Boolean)));
+    return {
+      birth_conditions: uniqueNonEmpty.length > 0 ? uniqueNonEmpty : ["None"],
+    };
+  };
+
+  const renderBirthConditionsField = (currentVal, onChangeVal, idPrefix = "create") => {
+    const selectedVals = Array.isArray(currentVal)
+      ? currentVal
+          .map((s) => String(s || "").trim())
+          .filter((s) => s && s.toLowerCase() !== "none")
+      : String(currentVal || "")
+          .split(",")
+          .map((s) => s.trim())
+          .filter((s) => s && s.toLowerCase() !== "none");
 
     const toggleOption = (optVal, checked) => {
       const next = checked
@@ -2400,7 +2440,7 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
       },
 
       childhood_history: {
-        birth_conditions: formData.childhood_history.birth_conditions,
+        ...buildBirthConditionsPayload(formData.childhood_history.birth_conditions),
         parenting_history: formData.childhood_history.parenting_history,
         family_conflict: formData.childhood_history.family_conflict,
         sociality_living: formData.childhood_history.sociality_living,
@@ -2694,59 +2734,147 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
   const [GenfamiltEditData, setGenfamilyEditData] = useState(null);
   const [GeneditModal, setGeneditModal] = useState(false);
 
-  const handleGenEditPreeFillData = async (recentGenfamID = null) => {
-    if (typeof recentGenfamID === "object" && recentGenfamID !== null) {
-      recentGenfamID = recentGenfamID.recent_gen_fam_id;
+  const safeParseJsonArray = (val) => {
+    if (Array.isArray(val)) return val;
+    if (typeof val === "string" && val.trim()) {
+      try {
+        const parsed = JSON.parse(val);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+    return [];
+  };
+
+  const safeParseJsonObject = (val) => {
+    if (val && typeof val === "object" && !Array.isArray(val)) return val;
+    if (typeof val === "string" && val.trim()) {
+      try {
+        const parsed = JSON.parse(val);
+        return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+      } catch {
+        return {};
+      }
+    }
+    return {};
+  };
+
+  const handleGenEditPreeFillData = async (rowOrId = null) => {
+    let recentGenfamID = rowOrId;
+    let fallbackUserId = null;
+
+    if (typeof rowOrId === "object" && rowOrId !== null) {
+      recentGenfamID =
+        rowOrId.recentGenfamID ||
+        rowOrId.recent_gen_fam_id ||
+        rowOrId.gen_fam_id ||
+        null;
+      fallbackUserId = rowOrId.id || rowOrId.user_id || null;
     }
 
-    if (!recentGenfamID) {
-      console.error("Invalid userId provided to toggle");
+    if (!recentGenfamID && !fallbackUserId) {
+      console.error("Invalid userId / recentGenfamID provided to readmission prefill");
       return;
     }
 
-    console.log(recentGenfamID);
-    // alert("Hello");
-
-    //Getting latest genfamily data like if current ID's is 5 so the latest previous id will be 4 and through this id we can get latest genfamily data for readmission gen family form
-
     const token = localStorage.getItem("Authorization");
-    const branch_id = selectedBranch; // make sure `selectedBranch` 
+    const branch_id = selectedBranch;
+    const headers = {
+      "Content-Type": "application/json",
+      Authorization: `${token}`,
+    };
+
+    const extractGenFamilyRecord = (payload) => {
+      if (!payload || typeof payload !== "object") return null;
+      const root =
+        payload.data && typeof payload.data === "object" && !Array.isArray(payload.data)
+          ? payload.data
+          : payload.genFamily && typeof payload.genFamily === "object"
+          ? payload.genFamily
+          : Array.isArray(payload.data) && payload.data.length > 0
+          ? payload.data[0]
+          : payload;
+      if (!root || typeof root !== "object") return null;
+      // Flatten nested section response (GET /api/gen-family/gen-family/:id) into flat shape
+      if (root.gen_family || root.substance_use_dependency || root.treatment_history) {
+        return {
+          ...(root.gen_family || {}),
+          ...(root.substance_use_dependency || {}),
+          ...(root.treatment_history || {}),
+          ...(root.family_info || {}),
+          ...(root.family_members || {}),
+          ...(root.childhood_history || {}),
+          ...(root.education_employment || {}),
+          ...(root.social_behavior || {}),
+          ...(root.legal_history || {}),
+          ...(root.patient_behavior || {}),
+          ...(root.consent_info || {}),
+        };
+      }
+      if (root.gen_fam_id || root.user_id || root.occupational_status || root.living_situation) {
+        return root;
+      }
+      return null;
+    };
+
     try {
-      const response = await fetch(
-        `https://gks-yjdc.onrender.com/api/gen-family/gen-family/${recentGenfamID}?branch_id=${branch_id}`,
-        {
-          method: "GET",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `${token}`,
-          },
+      let latestGenFamilyData = null;
+
+      // 1) Try by recentGenfamID if present
+      if (recentGenfamID) {
+        const res1 = await fetch(
+          `https://gks-yjdc.onrender.com/api/gen-family/gen-family/${recentGenfamID}?branch_id=${branch_id}`,
+          { method: "GET", headers }
+        ).catch(() => null);
+        if (res1 && res1.ok) {
+          const json1 = await res1.json().catch(() => null);
+          latestGenFamilyData = extractGenFamilyRecord(json1);
         }
-      );
-
-      const data = await response.json();
-      console.log("Latest PFA:", data);
-
-      if (!response.ok) {
-        console.error("User fetch error:", data);
-        return;
       }
 
-      const latestGenFamilyData = data.genFamily || data;
+      // 2) Fallback: latest-gen-family by user_id
+      if (!latestGenFamilyData && fallbackUserId) {
+        const res2 = await fetch(
+          `https://gks-yjdc.onrender.com/api/gen-family/latest-gen-family/${fallbackUserId}?branch_id=${branch_id}`,
+          { method: "GET", headers }
+        ).catch(() => null);
+        if (res2 && res2.ok) {
+          const json2 = await res2.json().catch(() => null);
+          latestGenFamilyData = extractGenFamilyRecord(json2);
+        }
+      }
 
+      // 3) Fallback: user-gen-families by user_id
+      if (!latestGenFamilyData && fallbackUserId) {
+        const res3 = await fetch(
+          `https://gks-yjdc.onrender.com/api/gen-family/user-gen-families/${fallbackUserId}?branch_id=${branch_id}`,
+          { method: "GET", headers }
+        ).catch(() => null);
+        if (res3 && res3.ok) {
+          const json3 = await res3.json().catch(() => null);
+          latestGenFamilyData = extractGenFamilyRecord(json3);
+        }
+      }
+
+      // 4) If no previous Gen Family record exists for this readmitted patient, open Create Gen Family form
       if (!latestGenFamilyData) {
-        console.warn("No genfamily data found for this user.");
+        if (fallbackUserId) {
+          createGenFamilyToggle(fallbackUserId);
+        }
         return;
       }
 
-      // setSelectedUser(latestAssessment);
-      console.log("Selected Genfamily data:", latestGenFamilyData);
+      if (!latestGenFamilyData.user_id && fallbackUserId) {
+        latestGenFamilyData.user_id = fallbackUserId;
+      }
 
-      // console.log(latestGenFamilyData.achievements);
+      setGeneditModal(true);
 
       setGenfamilyEditData({
         gen_fam_id: latestGenFamilyData.gen_fam_id,
         uid: latestGenFamilyData.uid,
-        form_fill_date: latestGenFamilyData.form_fill_date,
+        form_fill_date: new Date(), // Always default readmission to current date
         occupational_status: latestGenFamilyData.occupational_status,
         marital_status: latestGenFamilyData.marital_status,
         living_situation: combineLivingSituationFromApi(
@@ -2796,7 +2924,7 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
         chief_complaints: latestGenFamilyData.chief_complaints,
         prior_treatment: latestGenFamilyData.prior_treatment,
         how_many_times: latestGenFamilyData.how_many_times,
-        treatment_records: JSON.parse(latestGenFamilyData.treatment_records || "[]"),
+        treatment_records: safeParseJsonArray(latestGenFamilyData.treatment_records),
         asked_to_stop: latestGenFamilyData.asked_to_stop,
         reason_to_stop: latestGenFamilyData.reason_to_stop,
         work_after_stop: latestGenFamilyData.work_after_stop,
@@ -2812,16 +2940,16 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
         marriage_arrangement: latestGenFamilyData.marriage_arrangement,
         post_marriage_status: latestGenFamilyData.post_marriage_status,
         relatives_interference: latestGenFamilyData.relatives_interference,
-        members: JSON.parse(latestGenFamilyData.members || "[]"),
+        members: safeParseJsonArray(latestGenFamilyData.members),
         disorder_desc: latestGenFamilyData.disorder_desc,
-        family_history_data: JSON.parse(latestGenFamilyData.family_history_data || "{}"),
+        family_history_data: safeParseJsonObject(latestGenFamilyData.family_history_data),
         psych_problem_desc: latestGenFamilyData.psych_problem_desc,
         current_status: latestGenFamilyData.current_status,
         relationship_with_user: latestGenFamilyData.relationship_with_user,
         family_behavior: latestGenFamilyData.family_behavior,
         head_of_family: latestGenFamilyData.head_of_family,
         relationships_with_family: latestGenFamilyData.relationships_with_family,
-        birth_conditions: latestGenFamilyData.birth_conditions,
+        birth_conditions: combineBirthConditionsFromApi(latestGenFamilyData.birth_conditions),
         parenting_history: latestGenFamilyData.parenting_history,
         family_conflict: latestGenFamilyData.family_conflict,
         sociality_living: latestGenFamilyData.sociality_living,
@@ -3064,7 +3192,7 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
       },
 
       childhood_history: {
-        birth_conditions: GenfamiltEditData.birth_conditions,
+        ...buildBirthConditionsPayload(GenfamiltEditData.birth_conditions),
         parenting_history: GenfamiltEditData.parenting_history,
         family_conflict: GenfamiltEditData.family_conflict,
         sociality_living: GenfamiltEditData.sociality_living,
@@ -3409,6 +3537,9 @@ console.log(latestGenFamilyData.substance_use_dependency)
         ...latestGenFamilyData?.family_info,
         ...latestGenFamilyData?.family_members,
         ...latestGenFamilyData?.childhood_history,
+        birth_conditions: combineBirthConditionsFromApi(
+          latestGenFamilyData?.childhood_history?.birth_conditions
+        ),
         abuse_history: combineAbuseHistoryFromApi(
           latestGenFamilyData?.childhood_history?.abuse_history,
           latestGenFamilyData?.childhood_history?.childhood_history_description
@@ -3609,7 +3740,7 @@ console.log(latestGenFamilyData.substance_use_dependency)
       },
 
       childhood_history: {
-        birth_conditions: GenfamiltEditData.birth_conditions,
+        ...buildBirthConditionsPayload(GenfamiltEditData.birth_conditions),
         parenting_history: GenfamiltEditData.parenting_history,
         family_conflict: GenfamiltEditData.family_conflict,
         sociality_living: GenfamiltEditData.sociality_living,
@@ -4171,7 +4302,12 @@ console.log(latestGenFamilyData.substance_use_dependency)
                   className="form-control"
                   name="chief_complaints"
                   value={formData.chief_complaints}
-                  onChange={handleChange}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      chief_complaints: e.target.value,
+                    }))
+                  }
                 />
               </div>
               <div className="table-responsive">

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Badge } from "reactstrap";
+import { useBranch } from "../../contexts/BranchContext";
 
 const gksIdCache = new Map();
 
@@ -48,15 +49,23 @@ function pickInitialGksId(data = {}, resolved = {}) {
 }
 
 export function useResolvedGksId(data = {}) {
+  const branchCtx = useBranch();
+  const branchId =
+    branchCtx?.selectedBranch?.branch_id ||
+    branchCtx?.selectedBranch?.id ||
+    branchCtx?.selectedBranch ||
+    "";
+
   const safeData = data && typeof data === "object" ? data : {};
   const resolved = safeData.gen_family || safeData.user || safeData.patient || safeData;
   const initialId = pickInitialGksId(safeData, resolved);
   const numericUserId = extractNumericUserId(safeData, resolved);
+  const cacheKey = numericUserId ? `${branchId}_${numericUserId}` : "";
 
   const [fullGksId, setFullGksId] = useState(() => {
     if (/^GKS_/i.test(initialId)) return initialId;
-    if (numericUserId && gksIdCache.has(numericUserId)) {
-      return gksIdCache.get(numericUserId);
+    if (cacheKey && gksIdCache.has(cacheKey)) {
+      return gksIdCache.get(cacheKey);
     }
     return initialId;
   });
@@ -66,8 +75,8 @@ export function useResolvedGksId(data = {}) {
       setFullGksId(initialId);
       return;
     }
-    if (numericUserId && gksIdCache.has(numericUserId)) {
-      setFullGksId(gksIdCache.get(numericUserId));
+    if (cacheKey && gksIdCache.has(cacheKey)) {
+      setFullGksId(gksIdCache.get(cacheKey));
       return;
     }
     setFullGksId(initialId);
@@ -76,14 +85,25 @@ export function useResolvedGksId(data = {}) {
 
     let cancelled = false;
     const token = localStorage.getItem("Authorization");
-    fetch(`https://gks-yjdc.onrender.com/api/users/${numericUserId}`, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: token } : {}),
-      },
-    })
-      .then((res) => (res.ok ? res.json() : null))
+    const headers = {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: token } : {}),
+    };
+    const primaryUrl = branchId
+      ? `https://gks-yjdc.onrender.com/api/users/${numericUserId}?branch_id=${branchId}`
+      : `https://gks-yjdc.onrender.com/api/users/${numericUserId}`;
+
+    fetch(primaryUrl, { method: "GET", headers })
+      .then((res) => {
+        if (res.ok) return res.json();
+        if (branchId) {
+          return fetch(`https://gks-yjdc.onrender.com/api/users/${numericUserId}`, {
+            method: "GET",
+            headers,
+          }).then((r2) => (r2.ok ? r2.json() : null));
+        }
+        return null;
+      })
       .then((json) => {
         if (cancelled || !json) return;
         const profile = Array.isArray(json.data) ? json.data[0] : json.data || json;
@@ -91,7 +111,7 @@ export function useResolvedGksId(data = {}) {
           profile?.gks_id || profile?.user_gks_id || profile?.user?.gks_id || "";
         if (resolvedFull && /^GKS_/i.test(String(resolvedFull).trim())) {
           const clean = String(resolvedFull).trim();
-          gksIdCache.set(numericUserId, clean);
+          gksIdCache.set(cacheKey, clean);
           setFullGksId(clean);
         }
       })
@@ -100,7 +120,7 @@ export function useResolvedGksId(data = {}) {
     return () => {
       cancelled = true;
     };
-  }, [initialId, numericUserId]);
+  }, [initialId, numericUserId, branchId, cacheKey]);
 
   return fullGksId;
 }

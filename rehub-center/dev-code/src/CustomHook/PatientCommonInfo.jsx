@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Badge } from "reactstrap";
+import { useBranch } from "../contexts/BranchContext";
 
 const userProfileCache = new Map();
 
@@ -17,21 +18,38 @@ function computeAgeFromDob(dob) {
 }
 
 const PatientCommonInfo = ({ selectedUser = [], labels = {} }) => {
+  const branchCtx = useBranch();
+  const branchId =
+    branchCtx?.selectedBranch?.branch_id ||
+    branchCtx?.selectedBranch?.id ||
+    branchCtx?.selectedBranch ||
+    "";
+
   const rawUser =
     Array.isArray(selectedUser) && selectedUser.length > 0
       ? selectedUser[0]
       : selectedUser || {};
 
   const flatUser = rawUser?.gen_family || rawUser?.user || rawUser?.patient || rawUser || {};
+
+  const customCodeIdMatch = String(
+    flatUser?.custom_code || rawUser?.custom_code || ""
+  )
+    .trim()
+    .match(/^(\d+)(?:-\d+)?$/);
+
   const resolvedUserId =
     flatUser?.user_id ||
     rawUser?.user_id ||
+    flatUser?.patient_id ||
+    rawUser?.patient_id ||
     (flatUser?.gks_id ? flatUser?.id : null) ||
+    (customCodeIdMatch ? customCodeIdMatch[1] : null) ||
     null;
 
   const [fetchedProfile, setFetchedProfile] = useState(() =>
-    resolvedUserId && userProfileCache.has(String(resolvedUserId))
-      ? userProfileCache.get(String(resolvedUserId))
+    resolvedUserId && userProfileCache.has(`${branchId}_${resolvedUserId}`)
+      ? userProfileCache.get(`${branchId}_${resolvedUserId}`)
       : null
   );
 
@@ -41,7 +59,7 @@ const PatientCommonInfo = ({ selectedUser = [], labels = {} }) => {
       return;
     }
 
-    const uidKey = String(resolvedUserId);
+    const uidKey = `${branchId}_${resolvedUserId}`;
     if (userProfileCache.has(uidKey)) {
       setFetchedProfile(userProfileCache.get(uidKey));
       return;
@@ -77,14 +95,25 @@ const PatientCommonInfo = ({ selectedUser = [], labels = {} }) => {
 
     let cancelled = false;
     const token = localStorage.getItem("Authorization");
-    fetch(`https://gks-yjdc.onrender.com/api/users/${resolvedUserId}`, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: token } : {}),
-      },
-    })
-      .then((res) => (res.ok ? res.json() : null))
+    const headers = {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: token } : {}),
+    };
+    const primaryUrl = branchId
+      ? `https://gks-yjdc.onrender.com/api/users/${resolvedUserId}?branch_id=${branchId}`
+      : `https://gks-yjdc.onrender.com/api/users/${resolvedUserId}`;
+
+    fetch(primaryUrl, { method: "GET", headers })
+      .then((res) => {
+        if (res.ok) return res.json();
+        if (branchId) {
+          return fetch(`https://gks-yjdc.onrender.com/api/users/${resolvedUserId}`, {
+            method: "GET",
+            headers,
+          }).then((r2) => (r2.ok ? r2.json() : null));
+        }
+        return null;
+      })
       .then((json) => {
         if (cancelled || !json) return;
         const profile = Array.isArray(json.data) ? json.data[0] : json.data || json;
@@ -98,13 +127,23 @@ const PatientCommonInfo = ({ selectedUser = [], labels = {} }) => {
     return () => {
       cancelled = true;
     };
-  }, [resolvedUserId]);
+  }, [resolvedUserId, branchId]);
 
   const user = {
     ...(fetchedProfile || {}),
     ...(rawUser && typeof rawUser === "object" ? rawUser : {}),
     ...(flatUser && typeof flatUser === "object" ? flatUser : {}),
   };
+
+  const hasAnyPatientInfo = Boolean(
+    resolvedUserId ||
+      user?.name ||
+      user?.patient_name ||
+      user?.user_name ||
+      fetchedProfile?.name ||
+      labels?.nameValue
+  );
+  if (!hasAnyPatientInfo) return null;
 
   const patientName =
     user?.name ||

@@ -599,7 +599,16 @@ const FirstExamination = () => {
       name: getTranslation("Action/क्रिया", lang),
       center: true,
       cell: (row) => {
-        if (row.dischargeStatus === 1) return null;
+        if (row.dischargeStatus === 1) {
+          return (
+            <span
+              className="badge bg-light text-secondary border px-2 py-1"
+              style={{ fontSize: "11.5px", fontWeight: 500 }}
+            >
+              {getTranslation("Previous step is pending / पिछला चरण लंबित है", lang)}
+            </span>
+          );
+        }
         const canCreateFE = Boolean(row.userId);
 
         return (
@@ -1445,9 +1454,7 @@ const FirstExamination = () => {
 
         setFEPrefillData({
           user_id: prefillUserId,
-          date_of_assessment: latestAssessment.date_of_assessment
-            ? new Date(latestAssessment.date_of_assessment)
-            : new Date(),
+          date_of_assessment: new Date(), // Always default readmission to current date
           weight: pickValue(latestPFA?.weight, latestAssessment.weight, ""),
           pulse_rate: pickValue(latestPFA?.pulse_rate, latestAssessment.pulse_rate, ""),
           blood_pressure: pickValue(

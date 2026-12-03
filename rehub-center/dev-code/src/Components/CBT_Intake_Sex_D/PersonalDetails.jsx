@@ -320,7 +320,16 @@ function PersonalDetails() {
       name: `${getTranslation("Action/क्रिया", lang)}`,
       center: true,
       cell: (row) => {
-        if (row.dischargeStatus === 1) return null;
+        if (row.dischargeStatus === 1) {
+          return (
+            <span
+              className="badge bg-light text-secondary border px-2 py-1"
+              style={{ fontSize: "11.5px", fontWeight: 500 }}
+            >
+              {getTranslation("Previous step is pending / पिछला चरण लंबित है", lang)}
+            </span>
+          );
+        }
 
         return (
           <ActionButtonsGroup>

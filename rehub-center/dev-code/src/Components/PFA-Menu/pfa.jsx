@@ -860,8 +860,15 @@ function PFA() {
   cell: (row) => {
     // Hide all actions if discharged
     if (row.dischargeStatus === 1) {
-      return null;
-    }
+          return (
+            <span
+              className="badge bg-light text-secondary border px-2 py-1"
+              style={{ fontSize: "11.5px", fontWeight: 500 }}
+            >
+              {getTranslation("Previous step is pending / पिछला चरण लंबित है", lang)}
+            </span>
+          );
+        }
 
     return (
       <ActionButtonsGroup>
@@ -1562,9 +1569,15 @@ const parseDateString = (dateStr) => {
     );
 
     setPFAeditData({
-      date_of_assessment: latestAssessment.date_of_assessment
-        ? new Date(latestAssessment.date_of_assessment) // ✅ always Date object
-        : null,
+      user_id: latestAssessment?.user_id || fallbackUserId || null,
+      name: latestAssessment?.name || latestAssessment?.patient_name || latestAssessment?.user?.name || "",
+      gks_id: latestAssessment?.gks_id || latestAssessment?.user?.gks_id || "",
+      custom_code: latestAssessment?.custom_code || latestAssessment?.user?.custom_code || "",
+      gender: latestAssessment?.gender || latestAssessment?.user?.gender || "",
+      dob: latestAssessment?.dob || latestAssessment?.user?.dob || "",
+      date_of_admission: latestAssessment?.date_of_admission || latestAssessment?.admit_date || latestAssessment?.user?.date_of_admission || "",
+      profile_pic: latestAssessment?.profile_pic || latestAssessment?.user?.profile_pic || "",
+      date_of_assessment: new Date(), // Always default readmission to current date
     
       dependent_to: parseDependentSelection(latestAssessment.dependent_to),
       substance_use_frequency: latestAssessment.substance_use_frequency || localReadmitScreening?.substance_use_frequency || "",

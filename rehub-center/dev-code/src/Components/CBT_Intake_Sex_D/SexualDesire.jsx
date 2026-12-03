@@ -328,7 +328,14 @@ function SexualDesire() {
       cell: (row) => {
         // Hide all actions if discharged
         if (row.dischargeStatus === 1) {
-          return null;
+          return (
+            <span
+              className="badge bg-light text-secondary border px-2 py-1"
+              style={{ fontSize: "11.5px", fontWeight: 500 }}
+            >
+              {getTranslation("Previous step is pending / पिछला चरण लंबित है", lang)}
+            </span>
+          );
         }
         return (
           <ActionButtonsGroup>
@@ -688,9 +695,7 @@ function SexualDesire() {
         if (latestAssessment) {
           setprefillSDdata({
             user_id: latestAssessment?.user_id,
-            date_of_assessment: latestAssessment.date_of_assessment
-              ? parseDateString(latestAssessment.date_of_assessment)
-              : "",
+            date_of_assessment: new Date(), // Always default readmission to current date
             consent: latestAssessment?.consent,
             signature: latestAssessment?.signature,
             prepared: latestAssessment?.prepared_by,

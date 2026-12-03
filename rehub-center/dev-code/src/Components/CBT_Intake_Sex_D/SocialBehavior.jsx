@@ -271,7 +271,14 @@ function SocialBehavior() {
       cell: (row) => {
         // Hide all actions if discharged
         if (row.dischargeStatus === 1) {
-          return null;
+          return (
+            <span
+              className="badge bg-light text-secondary border px-2 py-1"
+              style={{ fontSize: "11.5px", fontWeight: 500 }}
+            >
+              {getTranslation("Previous step is pending / पिछला चरण लंबित है", lang)}
+            </span>
+          );
         }
         return (
           <ActionButtonsGroup>
@@ -933,9 +940,7 @@ const handleSBPreFill = async (prefillSBID = null) => {
       branch_id: latestAssessment.branch_id,
       visit_no: latestAssessment.visit_no,
 
-      date_of_assessment: latestAssessment.date_of_assessment
-        ? new Date(latestAssessment.date_of_assessment).toISOString().split("T")[0]
-        : "",
+      date_of_assessment: new Date(), // Always default readmission to current date
 
       spend_free_time: latestAssessment.spend_free_time || "",
       friends_count: latestAssessment.friends_count || "",
