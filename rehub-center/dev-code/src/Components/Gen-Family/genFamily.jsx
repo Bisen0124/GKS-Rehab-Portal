@@ -2408,8 +2408,8 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
         })),
 
         asked_to_stop: formData.asked_to_stop,
-        reason_to_stop: formData.reason_to_stop,
-        work_after_stop: formData.work_after_stop,
+        reason_to_stop: formData.reason_to_stop || "NA",
+        work_after_stop: formData.work_after_stop || "NA",
         relapse_details: formData.relapse_details,
         post_relapse_change: formData.post_relapse_change,
         mental_physical_issues: formData.mental_physical_issues,
@@ -2417,14 +2417,14 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
         diagnosis_treatment: formData.diagnosis_treatment,
         doctor_info: formData.doctor_info,
         traditional_treatment: formData.traditional_treatment,
-        effect_of_treatment: formData.effect_of_treatment,
+        effect_of_treatment: formData.effect_of_treatment || "NA",
       },
 
       family_info: {
         relationship_status: formData.relationship_status,
         marriage_arrangement: formData.marriage_arrangement,
         post_marriage_status: formData.post_marriage_status,
-        relatives_interference: formData.relatives_interference,
+        relatives_interference: formData.relatives_interference || "NA",
       },
 
       family_members: {
@@ -2444,8 +2444,8 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
         parenting_history: formData.childhood_history.parenting_history,
         family_conflict: formData.childhood_history.family_conflict,
         sociality_living: formData.childhood_history.sociality_living,
-        high_risk_behavior: formData.childhood_history.high_risk_behavior,
-        impact_of_movies: formData.childhood_history.impact_of_movies,
+        high_risk_behavior: formData.childhood_history.high_risk_behavior || "NA",
+        impact_of_movies: formData.childhood_history.impact_of_movies || "NA",
         ...buildAbuseHistoryPayload(formData.childhood_history.abuse_history),
       },
 
@@ -3160,8 +3160,8 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
 
 
         asked_to_stop: GenfamiltEditData.asked_to_stop,
-        reason_to_stop: GenfamiltEditData.reason_to_stop,
-        work_after_stop: GenfamiltEditData.work_after_stop,
+        reason_to_stop: GenfamiltEditData.reason_to_stop || "NA",
+        work_after_stop: GenfamiltEditData.work_after_stop || "NA",
         relapse_details: GenfamiltEditData.relapse_details,
         post_relapse_change: GenfamiltEditData.post_relapse_change,
         mental_physical_issues: GenfamiltEditData.mental_physical_issues,
@@ -3169,14 +3169,14 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
         diagnosis_treatment: GenfamiltEditData.diagnosis_treatment,
         doctor_info: GenfamiltEditData.doctor_info,
         traditional_treatment: GenfamiltEditData.traditional_treatment,
-        effect_of_treatment: GenfamiltEditData.effect_of_treatment,
+        effect_of_treatment: GenfamiltEditData.effect_of_treatment || "NA",
       },
 
       family_info: {
         relationship_status: GenfamiltEditData.relationship_status,
         marriage_arrangement: GenfamiltEditData.marriage_arrangement,
         post_marriage_status: GenfamiltEditData.post_marriage_status,
-        relatives_interference: GenfamiltEditData.relatives_interference,
+        relatives_interference: GenfamiltEditData.relatives_interference || "NA",
       },
 
       family_members: {
@@ -3196,8 +3196,8 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
         parenting_history: GenfamiltEditData.parenting_history,
         family_conflict: GenfamiltEditData.family_conflict,
         sociality_living: GenfamiltEditData.sociality_living,
-        high_risk_behavior: GenfamiltEditData.high_risk_behavior,
-        impact_of_movies: GenfamiltEditData.impact_of_movies,
+        high_risk_behavior: GenfamiltEditData.high_risk_behavior || "NA",
+        impact_of_movies: GenfamiltEditData.impact_of_movies || "NA",
         ...buildAbuseHistoryPayload(GenfamiltEditData.abuse_history),
       },
 
@@ -3708,8 +3708,8 @@ console.log(latestGenFamilyData.substance_use_dependency)
 
 
         asked_to_stop: GenfamiltEditData.asked_to_stop,
-        reason_to_stop: GenfamiltEditData.reason_to_stop,
-        work_after_stop: GenfamiltEditData.work_after_stop,
+        reason_to_stop: GenfamiltEditData.reason_to_stop || "NA",
+        work_after_stop: GenfamiltEditData.work_after_stop || "NA",
         relapse_details: GenfamiltEditData.relapse_details,
         post_relapse_change: GenfamiltEditData.post_relapse_change,
         mental_physical_issues: GenfamiltEditData.mental_physical_issues,
@@ -3717,14 +3717,14 @@ console.log(latestGenFamilyData.substance_use_dependency)
         diagnosis_treatment: GenfamiltEditData.diagnosis_treatment,
         doctor_info: GenfamiltEditData.doctor_info,
         traditional_treatment: GenfamiltEditData.traditional_treatment,
-        effect_of_treatment: GenfamiltEditData.effect_of_treatment,
+        effect_of_treatment: GenfamiltEditData.effect_of_treatment || "NA",
       },
 
       family_info: {
         relationship_status: GenfamiltEditData.relationship_status,
         marriage_arrangement: GenfamiltEditData.marriage_arrangement,
         post_marriage_status: GenfamiltEditData.post_marriage_status,
-        relatives_interference: GenfamiltEditData.relatives_interference,
+        relatives_interference: GenfamiltEditData.relatives_interference || "NA",
       },
 
       family_members: {
@@ -3744,8 +3744,8 @@ console.log(latestGenFamilyData.substance_use_dependency)
         parenting_history: GenfamiltEditData.parenting_history,
         family_conflict: GenfamiltEditData.family_conflict,
         sociality_living: GenfamiltEditData.sociality_living,
-        high_risk_behavior: GenfamiltEditData.high_risk_behavior,
-        impact_of_movies: GenfamiltEditData.impact_of_movies,
+        high_risk_behavior: GenfamiltEditData.high_risk_behavior || "NA",
+        impact_of_movies: GenfamiltEditData.impact_of_movies || "NA",
         ...buildAbuseHistoryPayload(GenfamiltEditData.abuse_history),
       },
 
