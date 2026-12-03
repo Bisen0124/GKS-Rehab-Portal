@@ -2581,6 +2581,21 @@ function Register() {
           confirmButtonText: getTranslation("OK/ठीक है", lang),
         });
         setreregisterModal(false);
+        // Immediately mark patient as admitted (discharge_status = 0) so Re-register button disables at once
+        setData((prev) =>
+          (prev || []).map((u) =>
+            String(u.id) === String(selectedUserId)
+              ? { ...u, discharge_status: 0, is_readmission: 1 }
+              : u
+          )
+        );
+        setFilteredData((prev) =>
+          (prev || []).map((u) =>
+            String(u.id) === String(selectedUserId)
+              ? { ...u, discharge_status: 0, is_readmission: 1 }
+              : u
+          )
+        );
         fetchUsers();
         fetchIPDEntries();
       } else {
@@ -3698,19 +3713,28 @@ function Register() {
             onClick={() => handleDelete(row.id)}
             title={getTranslation("Delete/मिटाना", lang)}
           />
-          {row.discharge_status === 1 ? (
-            <TableActionButton
-              type="refresh"
-              onClick={() => handleReregisterUserID(row.id)}
-              title={getTranslation("Re-register/पुन: पंजीकृत", lang)}
-            />
-          ) : (
-            <TableActionButton
-              type="disabled"
-              disabled={true}
-              title={getTranslation("User not discharged/उपयोगकर्ता को छुट्टी नहीं दी गई", lang)}
-            />
-          )}
+          {(() => {
+            const isCurrentlyAdmitted = allIPDData.some(
+              (ipd) =>
+                String(ipd.id) === String(row.id) &&
+                Number(ipd.discharge_status ?? 0) === 0 &&
+                !ipd.rawDischargeDate
+            );
+            const canReadmit = Number(row.discharge_status) === 1 && !isCurrentlyAdmitted;
+            return canReadmit ? (
+              <TableActionButton
+                type="refresh"
+                onClick={() => handleReregisterUserID(row.id)}
+                title={getTranslation("Re-register/पुन: पंजीकृत", lang)}
+              />
+            ) : (
+              <TableActionButton
+                type="disabled"
+                disabled={true}
+                title={getTranslation("User already admitted / not discharged / उपयोगकर्ता पहले से भर्ती है", lang)}
+              />
+            );
+          })()}
         </ActionButtonsGroup>
       ),
     },
@@ -3800,6 +3824,8 @@ function Register() {
             address: addrVal,
             admitDate: admitDateFormatted,
             wardName: entry.ward_name || localExtra.ward_name || "N/A",
+            discharge_status: entry.discharge_status ?? (entry.discharge_date ? 1 : 0),
+            rawDischargeDate: entry.discharge_date || null,
             dischargeDate: entry.discharge_date ? (
               <span className="Discharge" style={{ color: "#28a745", fontWeight: "500" }}>
                 {new Date(entry.discharge_date).toLocaleDateString()}
