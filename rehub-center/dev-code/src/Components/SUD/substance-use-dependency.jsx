@@ -129,6 +129,7 @@ function SUD() {
     };
 
     //Registered Patient data
+    const [refreshTrigger, setRefreshTrigger] = useState(0);
     const [data, setData] = useState([]);
     const [stillLoading, setstillLoading] = useState(true);
     useEffect(() => {
@@ -188,7 +189,7 @@ function SUD() {
                 console.error("Error fetching PFA user data:", error);
                 setstillLoading(true);
             });
-    }, [selectedBranch]);
+    }, [selectedBranch, refreshTrigger]);
 
     //Getting registred patient data into table row 
     const tableColumns = [
@@ -296,48 +297,65 @@ function SUD() {
                 return response.json();
             })
             .then((res) => {
-                const entries = res.entries || [];
+                const entries = Array.isArray(res?.entries)
+                    ? res.entries
+                    : Array.isArray(res?.data)
+                    ? res.data
+                    : Array.isArray(res?.data?.entries)
+                    ? res.data.entries
+                    : [];
 
                 console.log("SDA Response =>", res);
 
-                const formatted = entries.map((entry) => {
-                    const admitDate = entry.admit_date ? new Date(entry.admit_date) : null;
-                    const sdaDate = entry.date_of_assessment ? new Date(entry.date_of_assessment) : null;
+                const formatted = entries
+                    .map((entry) => {
+                        const isCompleted =
+                            Boolean(entry.sda_id) ||
+                            String(entry.status || "").toLowerCase() === "completed";
 
-                    let userStatus = <p className="badge bg-warning text-dark p-2">{getTranslation("Pending/लंबित",lang)}</p>;
-                    if (admitDate && sdaDate && admitDate < sdaDate) {
-                        userStatus = <p className="badge bg-success p-2">{getTranslation("Completed/पुरा होना।",lang)}</p>;
-                    }
+                        const userStatus = isCompleted ? (
+                            <p className="badge bg-success p-2 mb-0">
+                                {getTranslation("Completed/पूर्ण", lang)}
+                            </p>
+                        ) : (
+                            <p className="badge bg-warning text-dark p-2 mb-0">
+                                {getTranslation("Pending/लंबित", lang)}
+                            </p>
+                        );
 
-                    const dischargeStatusText = entry.discharge_status === 1 ? getTranslation("Discharged/छुट्टी दे दी गई",lang) : getTranslation("Not Discharged/छुट्टी नहीं दी गई",lang);
+                        const dischargeStatusVal =
+                            entry.discharge_status ?? entry.entry?.discharge_status ?? 0;
+                        const dischargeStatusText =
+                            dischargeStatusVal === 1
+                                ? getTranslation("Discharged/छुट्टी दे दी गई", lang)
+                                : getTranslation("Not Discharged/छुट्टी नहीं दी गई", lang);
 
-                    return {
-                        id: entry.user_id,
-                        gks_id: entry.gks_id || "N/A",
-                        name: entry.user_name || "N/A",
-                        status: userStatus,
-                        dischargeStatus: entry.discharge_status,
-                        dischargeStatusText: dischargeStatusText,
-                        isReadmission: false, // Assuming this data is not present in response
-                        recent_sda_id: entry.sda_id,
-                        ward: entry.ward_name || "N/A",
-                        phone: entry.phone,
-                        email: entry.email,
-                        sda_id: entry.sda_id || "N/A",
-                    };
-                });
+                        return {
+                            id: entry.user_id || entry.user?.user_id,
+                            gks_id: entry.gks_id || entry.user?.gks_id || "N/A",
+                            name: entry.user_name || entry.user?.name || entry.name || entry.patient_name || "N/A",
+                            status: userStatus,
+                            dischargeStatus: dischargeStatusVal,
+                            dischargeStatusText: dischargeStatusText,
+                            isReadmission: false,
+                            recent_sda_id: entry.sda_id,
+                            ward: entry.ward_name || entry.entry?.ward_name || "N/A",
+                            phone: entry.phone || entry.user?.phone,
+                            email: entry.email || entry.user?.email,
+                            sda_id: entry.sda_id || "N/A",
+                        };
+                    })
+                    .sort((a, b) => (Number(b.sda_id) || 0) - (Number(a.sda_id) || 0));
 
-                setTimeout(() => {
-                    setDataSecondTbl(formatted);
-                    setFilteredSecondTblData(formatted);
-                    setstillLoading(false);
-                }, 1000);
+                setDataSecondTbl(formatted);
+                setFilteredSecondTblData(formatted);
+                setstillLoading(false);
             })
             .catch((error) => {
                 console.error("Error fetching SDA entries:", error);
-                setstillLoading(true);
+                setstillLoading(false);
             });
-    }, []);
+    }, [selectedBranch, refreshTrigger]);
 
 
     //Getting registred patient data into table row 
@@ -578,6 +596,7 @@ function SUD() {
             const userTargetId = selectedUser?.[0]?.user_id || selectedUser?.user_id || selectedUser?.id || currentSUDUserId;
             clearDraft("sud", userTargetId);
             setDraftTimestamp(null);
+            setRefreshTrigger((prev) => prev + 1);
 
             Swal.fire({
                 icon: "success",
@@ -797,6 +816,7 @@ function SUD() {
                 );
                 return;
             } else {
+                setRefreshTrigger((prev) => prev + 1);
                 Swal.fire({
                     icon: "success",
                     title: getTranslation("SUD Readmission Success/एसयूडी पुनः प्रवेश सफलता",lang),
@@ -804,6 +824,7 @@ function SUD() {
                 }).then(() => {
                     // This runs after the user clicks "OK"
                     setModal(false);
+                    setSUDeditModal(false);
                 });
                 console.log("SUD Readmission Data =>", result);
             }
@@ -991,6 +1012,7 @@ function SUD() {
                 );
                 return;
             } else {
+                setRefreshTrigger((prev) => prev + 1);
                 Swal.fire({
                     icon: "success",
                     title: getTranslation("SUD update Success/SUD अद्यतन सफल", lang),

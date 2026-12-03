@@ -929,8 +929,8 @@ function GenFamily() {
     ],
 
     asked_to_stop: "",
-    reason_to_stop: "",
-    work_after_stop: "",
+    reason_to_stop: "NA",
+    work_after_stop: "NA",
     relapse_details: "",
     post_relapse_change: "",
     mental_physical_issues: "",
@@ -938,13 +938,13 @@ function GenFamily() {
     diagnosis_treatment: "",
     doctor_info: "",
     traditional_treatment: "",
-    effect_of_treatment: "",
+    effect_of_treatment: "NA",
 
     //Relationship & Family Status / रिश्ते और पारिवारिक स्थिति
     relationship_status: "",
     marriage_arrangement: "",
     post_marriage_status: "",
-    relatives_interference: "",
+    relatives_interference: "NA",
 
     //Relationship & Family Status table  row data
     members: [
