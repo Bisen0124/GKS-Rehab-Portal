@@ -4899,11 +4899,11 @@ console.log(latestGenFamilyData.substance_use_dependency)
                     <thead>
                       <tr>
                       <th>{getTranslation("Mother Side/मातृ पक्ष",lang)}</th>
-                          <th>{getTranslation("NA/NA",lang)}</th>
+                          <th>NA</th>
                           <th>{getTranslation("Substance/पदार्थ",lang)}</th>
                           <th>{getTranslation("Psych/साइक",lang)}</th>
                           <th>{getTranslation("Father Side/पिता पक्ष",lang)}</th>
-                          <th>{getTranslation("NA/NA",lang)}</th>
+                          <th>NA</th>
                           <th>{getTranslation("Substance/पदार्थ",lang)}</th>
                           <th>{getTranslation("Psych/साइक",lang)}</th>
                       </tr>
@@ -8405,11 +8405,11 @@ console.log(latestGenFamilyData.substance_use_dependency)
                       <thead>
                         <tr>
                         <th>{getTranslation("Mother Side/मातृ पक्ष",lang)}</th>
-                          <th>{getTranslation("NA/NA",lang)}</th>
+                          <th>NA</th>
                           <th>{getTranslation("Substance/पदार्थ",lang)}</th>
                           <th>{getTranslation("Psych/साइक",lang)}</th>
                           <th>{getTranslation("Father Side/पिता पक्ष",lang)}</th>
-                          <th>{getTranslation("NA/NA",lang)}</th>
+                          <th>NA</th>
                           <th>{getTranslation("Substance/पदार्थ",lang)}</th>
                           <th>{getTranslation("Psych/साइक",lang)}</th>
                         </tr>
@@ -11604,11 +11604,11 @@ console.log(latestGenFamilyData.substance_use_dependency)
                       <thead>
                         <tr>
                           <th>{getTranslation("Mother Side/मातृ पक्ष",lang)}</th>
-                          <th>{getTranslation("NA/NA",lang)}</th>
+                          <th>NA</th>
                           <th>{getTranslation("Substance/पदार्थ",lang)}</th>
                           <th>{getTranslation("Psych/साइक",lang)}</th>
                           <th>{getTranslation("Father Side/पिता पक्ष",lang)}</th>
-                          <th>{getTranslation("NA/NA",lang)}</th>
+                          <th>NA</th>
                           <th>{getTranslation("Substance/पदार्थ",lang)}</th>
                           <th>{getTranslation("Psych/साइक",lang)}</th>
                         </tr>

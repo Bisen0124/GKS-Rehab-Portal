@@ -1668,7 +1668,6 @@ export const patientBehaviorFormattedList = [
   { key: "stubborn", label: "Stubborn nature? / जिद्दी स्वभाव?" },
   { key: "aggressive", label: "Instant and too much aggressive? / तत्काल और बहुत अधिक आक्रामक?" },
   { key: "uses_slang", label: "Uses Slang language? (Bad words)  / अपशब्दों का प्रयोग करता है? (बुरे शब्द)" },
-  { key: "uses_bad_language", label: "Uses Bad language? (Bad words) / अपशब्दों का प्रयोग करता है? (बुरे शब्द)" },
   { key: "disrespects_parents", label: "Disrespects parents? (does not agree to anything) / माता -पिता का अनादर करता है?" },
   { key: "fights_argue", label: "Have fight argue with everyone? / क्या हर किसी से झगड़ा बहस होती है?" },
   { key: "vandalizes", label: "Vandalizes the house? / घर में तोड़फोड़ करते  है?" },
