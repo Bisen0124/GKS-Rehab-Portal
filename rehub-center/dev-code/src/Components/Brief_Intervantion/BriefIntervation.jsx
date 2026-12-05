@@ -33,6 +33,7 @@ import { getTranslation } from "../../utils/translator";
 // Common UI Components & Utilities
 import UserDetailsModal from "../Common/UserDetailsModal";
 import TableExportButtons from "../Common/TableExportButtons";
+import { filterPendingTopTableRows } from "../../utils/tableFilterHelper";
 import PatientViewHeader from "../Common/PatientViewHeader";
 import { SaveDraftButton, DraftNoticeBanner } from "../Common/SaveDraftButton";
 import { loadDraft, clearDraft } from "../../utils/formDraftManager";
@@ -707,7 +708,7 @@ function BriefIntervation() {
                     </div>
                     <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                       <TableExportButtons
-                        data={filteredPatients}
+                        data={filterPendingTopTableRows(filteredPatients, biEntries)}
                         columns={tablePatientColumns}
                         filename="BI_Registered_Patients_List"
                         title={getTranslation("Registered Patients for Brief Intervention", lang)}
@@ -721,7 +722,7 @@ function BriefIntervation() {
                     </div>
                   ) : (
                     <DataTable
-                      data={filteredPatients}
+                      data={filterPendingTopTableRows(filteredPatients, biEntries)}
                       columns={tablePatientColumns}
                       striped
                       center

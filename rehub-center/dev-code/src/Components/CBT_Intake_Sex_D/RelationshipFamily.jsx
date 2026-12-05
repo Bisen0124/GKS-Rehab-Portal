@@ -115,6 +115,7 @@ import { getTranslation } from "../../utils/translator";
 import UserDetailsModal from "../Common/UserDetailsModal";
 import PatientViewHeader from "../Common/PatientViewHeader";
 import TableExportButtons from "../Common/TableExportButtons";
+import { filterPendingTopTableRows } from "../../utils/tableFilterHelper";
 import { SaveDraftButton, DraftNoticeBanner } from "../Common/SaveDraftButton";
 import { loadDraft, clearDraft, safeDate } from "../../utils/formDraftManager";
 import ModalActionButtons from "../Common/ModalActionButtons";
@@ -1461,7 +1462,7 @@ const SubmitIRFReadmissionFormHandler = async (e) => {
                     </div>
                     <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                       <TableExportButtons
-                        data={filteredData}
+                        data={filterPendingTopTableRows(filteredData, getfdaData)}
                         columns={tableColumns}
                         filename="Relationship_Family_Registration_List"
                         title={getTranslation("Relationship & Family Status Registration List / संबंध और पारिवारिक स्थिति पंजीकरण सूची", lang)}
@@ -1474,7 +1475,7 @@ const SubmitIRFReadmissionFormHandler = async (e) => {
                     </div>
                   ) : (
                     <DataTable
-                      data={filteredData}
+                      data={filterPendingTopTableRows(filteredData, getfdaData)}
                       columns={tableColumns}
                       striped
                       center

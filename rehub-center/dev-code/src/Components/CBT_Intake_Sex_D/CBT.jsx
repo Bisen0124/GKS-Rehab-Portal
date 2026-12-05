@@ -116,6 +116,7 @@ import { useLang } from "../../contexts/LangContext";
 import { getTranslation } from "../../utils/translator";
 
 import TableExportButtons from "../Common/TableExportButtons";
+import { filterPendingTopTableRows } from "../../utils/tableFilterHelper";
 import { SaveDraftButton, DraftNoticeBanner } from "../Common/SaveDraftButton";
 import { loadDraft, clearDraft, safeDate } from "../../utils/formDraftManager";
 import ModalActionButtons from "../Common/ModalActionButtons";
@@ -1192,7 +1193,7 @@ const token = localStorage.getItem("Authorization");
                     </div>
                     <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                       <TableExportButtons
-                        data={filteredData}
+                        data={filterPendingTopTableRows(filteredData, dataSecondTbl)}
                         columns={tableColumns}
                         filename="CBT_Registration_List"
                         title={getTranslation("Cognitive Behavioral Test Registration List / सीबीटी पंजीकरण सूची", lang)}
@@ -1205,7 +1206,7 @@ const token = localStorage.getItem("Authorization");
                     </div>
                   ) : (
                     <DataTable
-                      data={filteredData}
+                      data={filterPendingTopTableRows(filteredData, dataSecondTbl)}
                       columns={tableColumns}
                       striped
                       center

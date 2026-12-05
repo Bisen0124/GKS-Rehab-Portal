@@ -67,6 +67,7 @@ import UserDetailsModal from "../Common/UserDetailsModal";
 import ModalLoading from "../Common/ModalLoading";
 import PatientViewHeader from "../Common/PatientViewHeader";
 import TableExportButtons from "../Common/TableExportButtons";
+import { filterPendingTopTableRows } from "../../utils/tableFilterHelper";
 import { SaveDraftButton, DraftNoticeBanner } from "../Common/SaveDraftButton";
 import { loadDraft, clearDraft, safeDate } from "../../utils/formDraftManager";
 import { printElementAsPdf, downloadElementAsPdf } from "../../utils/pdfPrintHelper";
@@ -3155,7 +3156,7 @@ const SubmitBAReadmissionFormHandler = async (e) => {
                     </div>
                     <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                       <TableExportButtons
-                        data={filteredData}
+                        data={filterPendingTopTableRows(filteredData, getfdaData)}
                         columns={tableColumnsOrderBA}
                         filename="Admitted_Patients_Lab_Order_List"
                         title={getTranslation("Admitted Patients Lab Order List", lang)}
@@ -3168,7 +3169,7 @@ const SubmitBAReadmissionFormHandler = async (e) => {
                     </div>
                   ) : (
                     <DataTable
-                      data={filteredData}
+                      data={filterPendingTopTableRows(filteredData, getfdaData)}
                       columns={tableColumnsOrderBA}
                       striped
                       center

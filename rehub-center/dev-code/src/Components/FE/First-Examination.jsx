@@ -36,6 +36,7 @@ import UserDetailsModal from "../Common/UserDetailsModal";
 import ModalLoading from "../Common/ModalLoading";
 import PatientViewHeader from "../Common/PatientViewHeader";
 import TableExportButtons from "../Common/TableExportButtons";
+import { filterPendingTopTableRows } from "../../utils/tableFilterHelper";
 import { SaveDraftButton, DraftNoticeBanner } from "../Common/SaveDraftButton";
 import { loadDraft, clearDraft, safeDate } from "../../utils/formDraftManager";
 import { printElementAsPdf, downloadElementAsPdf } from "../../utils/pdfPrintHelper";
@@ -1656,7 +1657,7 @@ const FirstExamination = () => {
                     </div>
                     <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                       <TableExportButtons
-                        data={filteredData}
+                        data={filterPendingTopTableRows(filteredData, getfdaData)}
                         columns={tableColumns}
                         filename="FE_Registration_List"
                         title={getTranslation("First Examination Registration List / प्रथम परीक्षा पंजीकरण सूची", lang)}
@@ -1672,7 +1673,7 @@ const FirstExamination = () => {
                     </div>
                   ) : (
                     <DataTable
-                      data={filteredData}
+                      data={filterPendingTopTableRows(filteredData, getfdaData)}
                       columns={tableColumns}
                       striped
                       center

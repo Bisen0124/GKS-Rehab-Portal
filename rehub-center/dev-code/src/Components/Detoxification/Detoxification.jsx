@@ -32,6 +32,7 @@ import VoiceTextarea from "../VoiceTextarea/VoiceTextarea";
 import { printElementAsPdf, downloadElementAsPdf } from "../../utils/pdfPrintHelper";
 import PatientViewHeader from "../Common/PatientViewHeader";
 import TableExportButtons from "../Common/TableExportButtons";
+import { filterPendingTopTableRows } from "../../utils/tableFilterHelper";
 import ModalLoading from "../Common/ModalLoading";
 import UserDetailsModal from "../Common/UserDetailsModal";
 import { SaveDraftButton, DraftNoticeBanner } from "../Common/SaveDraftButton";
@@ -2379,7 +2380,7 @@ const Detoxification = () => {
                   </div>
                   <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                     <TableExportButtons
-                      data={filteredPatients}
+                      data={filterPendingTopTableRows(filteredPatients, assessments)}
                       columns={tableColumnsPatients}
                       filename="Detoxification_Patient_Registration_List"
                       title={getTranslation("Detoxification Patient Registration List", lang)}
@@ -2393,7 +2394,7 @@ const Detoxification = () => {
                   </div>
                 ) : (
                   <DataTable
-                    data={filteredPatients}
+                    data={filterPendingTopTableRows(filteredPatients, assessments)}
                     columns={tableColumnsPatients}
                     striped
                     center

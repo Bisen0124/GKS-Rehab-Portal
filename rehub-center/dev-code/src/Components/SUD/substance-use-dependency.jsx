@@ -72,6 +72,7 @@ import UserDetailsModal from "../Common/UserDetailsModal";
 import ModalLoading from "../Common/ModalLoading";
 import PatientViewHeader from "../Common/PatientViewHeader";
 import TableExportButtons from "../Common/TableExportButtons";
+import { filterPendingTopTableRows } from "../../utils/tableFilterHelper";
 import { SaveDraftButton, DraftNoticeBanner } from "../Common/SaveDraftButton";
 import { loadDraft, clearDraft, safeDate } from "../../utils/formDraftManager";
 import ModalActionButtons from "../Common/ModalActionButtons";
@@ -1127,7 +1128,7 @@ function SUD() {
                                         </div>
                                         <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                                             <TableExportButtons
-                                                data={filteredData}
+                                                data={filterPendingTopTableRows(filteredData, dataSecondTbl)}
                                                 columns={tableColumns}
                                                 filename="SUD_Registration_List"
                                                 title={getTranslation("Substance Use Dependency Registration List / पदार्थ उपयोग निर्भरता पंजीकरण सूची", lang)}
@@ -1140,7 +1141,7 @@ function SUD() {
                                         </div>
                                     ) : (
                                         <DataTable
-                                            data={filteredData}
+                                            data={filterPendingTopTableRows(filteredData, dataSecondTbl)}
                                             columns={tableColumns}
                                             striped
                                             center

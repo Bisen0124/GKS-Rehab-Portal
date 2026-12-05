@@ -107,6 +107,7 @@ import VoiceTextarea from "../VoiceTextarea/VoiceTextarea";
 
 import { printElementAsPdf, downloadElementAsPdf } from "../../utils/pdfPrintHelper";
 import TableExportButtons from "../Common/TableExportButtons";
+import { filterPendingTopTableRows } from "../../utils/tableFilterHelper";
 import { SaveDraftButton, DraftNoticeBanner } from "../Common/SaveDraftButton";
 import { loadDraft, clearDraft, safeDate } from "../../utils/formDraftManager";
 import ModalActionButtons from "../Common/ModalActionButtons";
@@ -3296,7 +3297,7 @@ const parseDateString = (dateStr) => {
                       </div>
                       <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                         <TableExportButtons
-                          data={filteredData}
+                          data={filterPendingTopTableRows(filteredData, getpfaData)}
                           columns={tableColumns}
                           filename="PFA_Registration_List"
                           title={getTranslation("Patient First Assessment (PFA) Registration List / रोगी प्रथम मूल्यांकन पंजीकरण सूची", lang)}
@@ -3309,7 +3310,7 @@ const parseDateString = (dateStr) => {
                       </div>
                     ) : (
                       <DataTable
-                        data={filteredData}
+                        data={filterPendingTopTableRows(filteredData, getpfaData)}
                         columns={tableColumns}
                         striped
                         center

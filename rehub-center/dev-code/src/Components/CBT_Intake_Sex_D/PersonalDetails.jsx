@@ -36,6 +36,7 @@ import { useLang } from "../../contexts/LangContext";
 import { getTranslation } from "../../utils/translator";
 import UserDetailsModal from "../Common/UserDetailsModal";
 import TableExportButtons from "../Common/TableExportButtons";
+import { filterPendingTopTableRows } from "../../utils/tableFilterHelper";
 import { SaveDraftButton, DraftNoticeBanner } from "../Common/SaveDraftButton";
 import { loadDraft, clearDraft, safeDate } from "../../utils/formDraftManager";
 import ModalActionButtons from "../Common/ModalActionButtons";
@@ -781,7 +782,7 @@ function PersonalDetails() {
                     </div>
                     <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                       <TableExportButtons
-                        data={filteredData}
+                        data={filterPendingTopTableRows(filteredData, allPDEntries)}
                         columns={tableColumns}
                         filename="Personal_Details_Registration_List"
                         title={getTranslation("Personal Details Registration List / व्यक्तिगत विवरण पंजीकरण सूची", lang)}
@@ -797,7 +798,7 @@ function PersonalDetails() {
                     </div>
                   ) : (
                     <DataTable
-                      data={filteredData}
+                      data={filterPendingTopTableRows(filteredData, allPDEntries)}
                       columns={tableColumns}
                       striped
                       center

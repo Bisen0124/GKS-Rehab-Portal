@@ -186,6 +186,7 @@ import UserDetailsModal from "../Common/UserDetailsModal";
 import { FullGksIdText } from "../Common/PatientViewHeader";
 import ModalLoading from "../Common/ModalLoading";
 import TableExportButtons from "../Common/TableExportButtons";
+import { filterPendingTopTableRows } from "../../utils/tableFilterHelper";
 import { SaveDraftButton, DraftNoticeBanner } from "../Common/SaveDraftButton";
 import { loadDraft, clearDraft, safeDate } from "../../utils/formDraftManager";
 import { printElementAsPdf, downloadElementAsPdf } from "../../utils/pdfPrintHelper";
@@ -3377,6 +3378,8 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
             genfamiltNumber: list.user?.phone || list.phone || "N/A",
             gks_id: list.user?.gks_id || list.user?.custom_code || list.user?.uid || list.gks_id || list.custom_code || list.uid || list.user?.user_id || "N/A",
             user_id: list.user?.user_id || list.user_id || list.id,
+            entry_id: list.entry_id || list.entry?.entry_id || null,
+            dischargeStatus: list.entry?.discharge_status ?? list.discharge_status ?? 0,
 
           }
         });
@@ -6669,7 +6672,7 @@ console.log(latestGenFamilyData.substance_use_dependency)
                     </div>
                     <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                       <TableExportButtons
-                        data={filteredData}
+                        data={filterPendingTopTableRows(filteredData, getgenfamData)}
                         columns={tableColumns}
                         filename="General_Family_Registration_List"
                         title={getTranslation("General Family Form Registration List / सामान्य परिवार प्रपत्र पंजीकरण सूची", lang)}
@@ -6682,7 +6685,7 @@ console.log(latestGenFamilyData.substance_use_dependency)
                     </div>
                   ) : (
                     <DataTable
-                      data={filteredData}
+                      data={filterPendingTopTableRows(filteredData, getgenfamData)}
                       columns={tableColumns}
                       striped
                       center

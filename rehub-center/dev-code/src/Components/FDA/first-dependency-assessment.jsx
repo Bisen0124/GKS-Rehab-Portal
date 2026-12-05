@@ -66,6 +66,7 @@ import UserDetailsModal from "../Common/UserDetailsModal";
 import ModalLoading from "../Common/ModalLoading";
 import PatientViewHeader from "../Common/PatientViewHeader";
 import TableExportButtons from "../Common/TableExportButtons";
+import { filterPendingTopTableRows } from "../../utils/tableFilterHelper";
 import { SaveDraftButton, DraftNoticeBanner } from "../Common/SaveDraftButton";
 import { loadDraft, clearDraft, safeDate } from "../../utils/formDraftManager";
 import ModalActionButtons from "../Common/ModalActionButtons";
@@ -1301,7 +1302,7 @@ const [FDAReadmissionModal, setFDAReadmissionModal] = useState(false);
                     </div>
                     <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                       <TableExportButtons
-                        data={filteredData}
+                        data={filterPendingTopTableRows(filteredData, getfdaData)}
                         columns={tableColumns}
                         filename="FDA_Registration_List"
                         title={getTranslation("First Dependency Assessment Registration List / प्रथम निर्भरता मूल्यांकन पंजीकरण सूची", lang)}
@@ -1314,7 +1315,7 @@ const [FDAReadmissionModal, setFDAReadmissionModal] = useState(false);
                     </div>
                   ) : (
                     <DataTable
-                      data={filteredData}
+                      data={filterPendingTopTableRows(filteredData, getfdaData)}
                       columns={tableColumns}
                       striped
                       center

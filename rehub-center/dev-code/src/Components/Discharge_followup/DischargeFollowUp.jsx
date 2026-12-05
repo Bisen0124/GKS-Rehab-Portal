@@ -32,6 +32,7 @@ import { getTranslation } from "../../utils/translator";
 // Common Components & Utilities
 import UserDetailsModal from "../Common/UserDetailsModal";
 import TableExportButtons from "../Common/TableExportButtons";
+import { filterPendingTopTableRows } from "../../utils/tableFilterHelper";
 import PatientViewHeader from "../Common/PatientViewHeader";
 import ModalActionButtons from "../Common/ModalActionButtons";
 import {
@@ -1180,7 +1181,7 @@ function DischargeFollowUp() {
                     </div>
                     <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                       <TableExportButtons
-                        data={filteredPatients}
+                        data={filterPendingTopTableRows(filteredPatients, dischargeRecords)}
                         columns={tablePatientColumns}
                         filename="Active_Admitted_Patients_Pending_Discharge"
                         title={getTranslation(
@@ -1201,7 +1202,7 @@ function DischargeFollowUp() {
                     </div>
                   ) : (
                     <DataTable
-                      data={filteredPatients}
+                      data={filterPendingTopTableRows(filteredPatients, dischargeRecords)}
                       columns={tablePatientColumns}
                       striped
                       center

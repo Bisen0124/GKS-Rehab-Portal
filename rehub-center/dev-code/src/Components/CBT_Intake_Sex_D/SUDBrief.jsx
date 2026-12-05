@@ -62,6 +62,7 @@ import { getTranslation } from "../../utils/translator";
 import UserDetailsModal from "../Common/UserDetailsModal";
 import PatientViewHeader from "../Common/PatientViewHeader";
 import TableExportButtons from "../Common/TableExportButtons";
+import { filterPendingTopTableRows } from "../../utils/tableFilterHelper";
 import { SaveDraftButton, DraftNoticeBanner } from "../Common/SaveDraftButton";
 import { loadDraft, clearDraft, safeDate } from "../../utils/formDraftManager";
 import ModalActionButtons from "../Common/ModalActionButtons";
@@ -1168,7 +1169,7 @@ const handleSUDBriefUpdate = async () => {
                     </div>
                     <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                       <TableExportButtons
-                        data={filteredData}
+                        data={filterPendingTopTableRows(filteredData, getfdaData)}
                         columns={tableColumns}
                         filename="SUD_Brief_Registration_List"
                         title={getTranslation("SUD Brief Registration List / एसयूडी संक्षिप्त पंजीकरण सूची", lang)}
@@ -1181,7 +1182,7 @@ const handleSUDBriefUpdate = async () => {
                     </div>
                   ) : (
                     <DataTable
-                      data={filteredData}
+                      data={filterPendingTopTableRows(filteredData, getfdaData)}
                       columns={tableColumns}
                       striped
                       center
