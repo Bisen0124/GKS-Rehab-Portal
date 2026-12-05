@@ -1806,7 +1806,8 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
   };
 
   const parseLivingSituation = (rawVal) => {
-    const str = String(rawVal || "").trim();
+    const raw = String(rawVal || "");
+    const str = raw.trim();
     if (!str) return { selectVal: "", otherText: "" };
     if (LIVING_SITUATION_STANDARD.includes(str)) {
       return { selectVal: str, otherText: "" };
@@ -1814,10 +1815,11 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
     if (str === "Others" || str === "Other") {
       return { selectVal: "Others", otherText: "" };
     }
-    if (/^others?\s*:/i.test(str)) {
-      return { selectVal: "Others", otherText: str.replace(/^others?\s*:\s*/i, "") };
+    if (/^\s*others?\s*:/i.test(raw)) {
+      // Keep spaces exactly as typed in the "Others" text box
+      return { selectVal: "Others", otherText: raw.replace(/^\s*others?\s*:\s?/i, "") };
     }
-    return { selectVal: "Others", otherText: str };
+    return { selectVal: "Others", otherText: raw };
   };
 
   const renderLivingSituationField = (currentVal, onChangeVal) => {
@@ -1973,11 +1975,12 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
   };
 
   const parseAbuseHistory = (rawVal) => {
-    const str = String(rawVal || "").trim();
-    if (!str) return { selectedTypes: [], description: "" };
+    const raw = String(rawVal || "");
+    if (!raw.trim()) return { selectedTypes: [], description: "" };
     const knownVals = ABUSE_TYPE_OPTIONS.map((o) => o.value);
-    const parts = str.split("|").map((p) => p.trim());
-    const firstTokens = parts[0]
+    const pipeIdx = raw.indexOf("|");
+    const head = pipeIdx === -1 ? raw : raw.slice(0, pipeIdx);
+    const firstTokens = head
       .split(",")
       .map((t) => t.trim())
       .filter(Boolean);
@@ -1985,22 +1988,24 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
       .map((t) => knownVals.find((k) => k.toLowerCase() === t.toLowerCase()))
       .filter(Boolean);
     if (matchedTypes.length > 0 && matchedTypes.length === firstTokens.length) {
+      // Keep description exactly as typed (spaces preserved while typing)
+      const desc = pipeIdx === -1 ? "" : raw.slice(pipeIdx + 1).replace(/^ /, "");
       return {
         selectedTypes: Array.from(new Set(matchedTypes)),
-        description: parts.slice(1).join(" | "),
+        description: desc,
       };
     }
-    return { selectedTypes: [], description: str };
+    return { selectedTypes: [], description: raw };
   };
 
   const serializeAbuseHistory = (selectedTypes, description) => {
     const cleanTypes = Array.from(new Set((selectedTypes || []).filter(Boolean)));
-    const cleanDesc = String(description || "").trim();
-    if (cleanTypes.length > 0 && cleanDesc) {
-      return `${cleanTypes.join(", ")} | ${cleanDesc}`;
+    const rawDesc = String(description || "");
+    if (cleanTypes.length > 0 && rawDesc) {
+      return `${cleanTypes.join(", ")} | ${rawDesc}`;
     }
     if (cleanTypes.length > 0) return cleanTypes.join(", ");
-    return cleanDesc;
+    return rawDesc;
   };
 
   const renderAbuseHistoryField = (currentVal, onChangeVal, idPrefix = "create") => {
@@ -2098,39 +2103,53 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
   };
 
   const parseFreeTime = (rawVal) => {
-    const str = String(rawVal || "").trim();
-    if (!str) return { selected: [], otherText: "" };
+    const raw = String(rawVal || "");
+    if (!raw.trim()) return { selected: [], otherText: "" };
     const standardVals = FREE_TIME_OPTIONS.filter((o) => o.value !== "Other").map((o) => o.value);
-    const tokens = str.split(",").map((t) => t.trim()).filter(Boolean);
     const selected = [];
     let otherText = "";
-    tokens.forEach((tok) => {
-      const stdMatch = standardVals.find((s) => s.toLowerCase() === tok.toLowerCase());
-      if (stdMatch) {
-        if (!selected.includes(stdMatch)) selected.push(stdMatch);
-      } else if (/^others?\s*:/i.test(tok)) {
-        if (!selected.includes("Other")) selected.push("Other");
-        otherText = tok.replace(/^others?\s*:\s*/i, "").trim();
-      } else if (/^others?$/i.test(tok)) {
-        if (!selected.includes("Other")) selected.push("Other");
-      } else {
-        if (!selected.includes("Other")) selected.push("Other");
-        otherText = otherText ? `${otherText}, ${tok}` : tok;
-      }
-    });
+
+    // Everything after "Other:" is free text (keep spaces & commas exactly as typed)
+    const otherMatch = raw.match(/(^|,\s*)Others?\s*:\s?/i);
+    let prefixPart = raw;
+    if (otherMatch) {
+      prefixPart = raw.slice(0, otherMatch.index);
+      otherText = raw.slice(otherMatch.index + otherMatch[0].length);
+    }
+
+    prefixPart
+      .split(",")
+      .map((t) => t.trim())
+      .filter(Boolean)
+      .forEach((tok) => {
+        const stdMatch = standardVals.find((s) => s.toLowerCase() === tok.toLowerCase());
+        if (stdMatch) {
+          if (!selected.includes(stdMatch)) selected.push(stdMatch);
+        } else if (/^others?$/i.test(tok)) {
+          if (!selected.includes("Other")) selected.push("Other");
+        } else {
+          if (!selected.includes("Other")) selected.push("Other");
+          otherText = otherText ? `${tok}, ${otherText}` : tok;
+        }
+      });
+
+    if (otherMatch && !selected.includes("Other")) selected.push("Other");
     return { selected, otherText };
   };
 
   const serializeFreeTime = (selected, otherText) => {
     const list = [];
+    let otherEntry = null;
     (selected || []).forEach((item) => {
       if (item === "Other") {
-        const cleanOther = String(otherText || "").trim();
-        list.push(cleanOther ? `Other: ${cleanOther}` : "Other");
+        const rawOther = String(otherText || "");
+        otherEntry = rawOther ? `Other: ${rawOther}` : "Other";
       } else if (item) {
         list.push(item);
       }
     });
+    // Keep "Other: ..." last so commas/spaces in the free text are preserved while typing
+    if (otherEntry) list.push(otherEntry);
     return list.join(", ");
   };
 
