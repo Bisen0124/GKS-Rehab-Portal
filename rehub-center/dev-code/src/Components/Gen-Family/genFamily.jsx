@@ -2172,6 +2172,36 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
     return sit;
   };
 
+  const PARENTING_HISTORY_PRESETS = [
+    "With Mother Father",
+    "With Grandparent",
+    "In Hostel",
+    "With Relatives",
+    "With Single Parent",
+  ];
+
+  const parseParentingHistory = (rawVal) => {
+    const str = String(rawVal || "");
+    const trimmed = str.trim();
+    if (!trimmed) return { selectVal: "", otherText: "" };
+    if (PARENTING_HISTORY_PRESETS.includes(trimmed)) {
+      return { selectVal: trimmed, otherText: "" };
+    }
+    if (/^Other(s)?\s*:/i.test(str)) {
+      return { selectVal: "Other", otherText: str.replace(/^Other(s)?\s*:\s*/i, "") };
+    }
+    if (/^Other(s)?$/i.test(trimmed)) {
+      return { selectVal: "Other", otherText: "" };
+    }
+    return { selectVal: "Other", otherText: str };
+  };
+
+  const formatParentingHistory = (selectVal, otherText) => {
+    if (selectVal !== "Other") return selectVal || "";
+    const raw = String(otherText || "");
+    return raw ? `Other: ${raw}` : "Other";
+  };
+
   const buildAbuseHistoryPayload = (rawVal) => {
     const { selectedTypes, description } = parseAbuseHistory(rawVal);
     const cleanArray = (selectedTypes || [])
@@ -5750,34 +5780,66 @@ console.log(latestGenFamilyData.substance_use_dependency)
                     value={formData.childhood_history.parenting_history}
                     onChange={childhoodHandleChange}
                   /> */}
-<select
-  className="form-control"
-  name="parenting_history"
-  value={formData.childhood_history.parenting_history}
-  onChange={childhoodHandleChange}
->
-  <option value="">{getTranslation("Select / चुनें", lang)}</option>
+{(() => {
+  const { selectVal, otherText } = parseParentingHistory(formData.childhood_history.parenting_history);
+  return (
+    <>
+      <select
+        className="form-control"
+        name="parenting_history"
+        value={selectVal}
+        onChange={(e) => {
+          const nextSelect = e.target.value;
+          const nextVal = formatParentingHistory(nextSelect, nextSelect === "Other" ? otherText : "");
+          childhoodHandleChange({ target: { name: "parenting_history", value: nextVal } });
+        }}
+      >
+        <option value="">{getTranslation("Select / चुनें", lang)}</option>
 
-  <option value="With Mother Father">
-    {getTranslation("With Mother Father / माँ-बाप के साथ", lang)}
-  </option>
+        <option value="With Mother Father">
+          {getTranslation("With Mother Father / माँ-बाप के साथ", lang)}
+        </option>
 
-  <option value="With Grandparent">
-    {getTranslation("With Grandparent / दादा-दादी के साथ", lang)}
-  </option>
+        <option value="With Grandparent">
+          {getTranslation("With Grandparent / दादा-दादी के साथ", lang)}
+        </option>
 
-  <option value="In Hostel">
-    {getTranslation("In Hostel / हॉस्टल में", lang)}
-  </option>
+        <option value="In Hostel">
+          {getTranslation("In Hostel / हॉस्टल में", lang)}
+        </option>
 
-  <option value="With Relatives">
-    {getTranslation("With Relatives / रिश्तेदारों के साथ", lang)}
-  </option>
+        <option value="With Relatives">
+          {getTranslation("With Relatives / रिश्तेदारों के साथ", lang)}
+        </option>
 
-  <option value="With Single Parent">
-    {getTranslation("With Single Parent / सिंगल पेरेंट के साथ", lang)}
-  </option>
-</select>
+        <option value="With Single Parent">
+          {getTranslation("With Single Parent / सिंगल पेरेंट के साथ", lang)}
+        </option>
+
+        <option value="Other">
+          {getTranslation("Other / अन्य", lang)}
+        </option>
+      </select>
+
+      {selectVal === "Other" && (
+        <div className="mt-2">
+          <VoiceTextarea
+            label={<Translated text={getTranslation("Description / विवरण", lang)} />}
+            className="form-control"
+            rows="3"
+            name="parenting_history_other"
+            placeholder={getTranslation("Please describe parenting history / कृपया पालन-पोषण इतिहास का विवरण लिखें", lang)}
+            value={otherText}
+            onChange={(e) => {
+              const nextVal = formatParentingHistory("Other", e.target.value);
+              childhoodHandleChange({ target: { name: "parenting_history", value: nextVal } });
+            }}
+          />
+        </div>
+      )}
+    </>
+  );
+})()}
 
 {/* <VoiceTextarea
   label={<Translated text={getTranslation(parentingHistory,lang)} />}
@@ -9251,39 +9313,72 @@ console.log(latestGenFamilyData.substance_use_dependency)
                         })
                       }
                     /> */}
-                    <select
-  className="form-control"
-  name="parenting_history"
-  value={GenfamiltEditData.parenting_history}
-  onChange={(e) =>
-    setGenfamilyEditData({
-      ...GenfamiltEditData,
-      parenting_history: e.target.value,
-    })
-  }
->
-  <option value="">{getTranslation("Select / चुनें", lang)}</option>
+                    {(() => {
+                      const { selectVal, otherText } = parseParentingHistory(GenfamiltEditData.parenting_history);
+                      return (
+                        <>
+                          <select
+                            className="form-control"
+                            name="parenting_history"
+                            value={selectVal}
+                            onChange={(e) => {
+                              const nextSelect = e.target.value;
+                              const nextVal = formatParentingHistory(nextSelect, nextSelect === "Other" ? otherText : "");
+                              setGenfamilyEditData({
+                                ...GenfamiltEditData,
+                                parenting_history: nextVal,
+                              });
+                            }}
+                          >
+                            <option value="">{getTranslation("Select / चुनें", lang)}</option>
 
-  <option value="With Mother Father">
-    {getTranslation("With Mother Father / माँ-बाप के साथ", lang)}
-  </option>
+                            <option value="With Mother Father">
+                              {getTranslation("With Mother Father / माँ-बाप के साथ", lang)}
+                            </option>
 
-  <option value="With Grandparent">
-    {getTranslation("With Grandparent / दादा-दादी के साथ", lang)}
-  </option>
+                            <option value="With Grandparent">
+                              {getTranslation("With Grandparent / दादा-दादी के साथ", lang)}
+                            </option>
 
-  <option value="In Hostel">
-    {getTranslation("In Hostel / हॉस्टल में", lang)}
-  </option>
+                            <option value="In Hostel">
+                              {getTranslation("In Hostel / हॉस्टल में", lang)}
+                            </option>
 
-  <option value="With Relatives">
-    {getTranslation("With Relatives / रिश्तेदारों के साथ", lang)}
-  </option>
+                            <option value="With Relatives">
+                              {getTranslation("With Relatives / रिश्तेदारों के साथ", lang)}
+                            </option>
 
-  <option value="With Single Parent">
-    {getTranslation("With Single Parent / सिंगल पेरेंट के साथ", lang)}
-  </option>
-</select>
+                            <option value="With Single Parent">
+                              {getTranslation("With Single Parent / सिंगल पेरेंट के साथ", lang)}
+                            </option>
+
+                            <option value="Other">
+                              {getTranslation("Other / अन्य", lang)}
+                            </option>
+                          </select>
+
+                          {selectVal === "Other" && (
+                            <div className="mt-2">
+                              <VoiceTextarea
+                                label={<Translated text={getTranslation("Description / विवरण", lang)} />}
+                                className="form-control"
+                                rows="3"
+                                name="parenting_history_other"
+                                placeholder={getTranslation("Please describe parenting history / कृपया पालन-पोषण इतिहास का विवरण लिखें", lang)}
+                                value={otherText}
+                                onChange={(e) => {
+                                  const nextVal = formatParentingHistory("Other", e.target.value);
+                                  setGenfamilyEditData({
+                                    ...GenfamiltEditData,
+                                    parenting_history: nextVal,
+                                  });
+                                }}
+                              />
+                            </div>
+                          )}
+                        </>
+                      );
+                    })()}
 
 
 {/* <VoiceTextarea
@@ -12457,39 +12552,72 @@ console.log(latestGenFamilyData.substance_use_dependency)
                       }
                     /> */}
 
-<select
-  className="form-control"
-  name="parenting_history"
-  value={GenfamiltEditData.parenting_history}
-  onChange={(e) =>
-    setGenfamilyEditData({
-      ...GenfamiltEditData,
-      parenting_history: e.target.value,
-    })
-  }
->
-  <option value="">{getTranslation("Select / चुनें", lang)}</option>
+{(() => {
+  const { selectVal, otherText } = parseParentingHistory(GenfamiltEditData.parenting_history);
+  return (
+    <>
+      <select
+        className="form-control"
+        name="parenting_history"
+        value={selectVal}
+        onChange={(e) => {
+          const nextSelect = e.target.value;
+          const nextVal = formatParentingHistory(nextSelect, nextSelect === "Other" ? otherText : "");
+          setGenfamilyEditData({
+            ...GenfamiltEditData,
+            parenting_history: nextVal,
+          });
+        }}
+      >
+        <option value="">{getTranslation("Select / चुनें", lang)}</option>
 
-  <option value="With Mother Father">
-    {getTranslation("With Mother Father / माँ-बाप के साथ", lang)}
-  </option>
+        <option value="With Mother Father">
+          {getTranslation("With Mother Father / माँ-बाप के साथ", lang)}
+        </option>
 
-  <option value="With Grandparent">
-    {getTranslation("With Grandparent / दादा-दादी के साथ", lang)}
-  </option>
+        <option value="With Grandparent">
+          {getTranslation("With Grandparent / दादा-दादी के साथ", lang)}
+        </option>
 
-  <option value="In Hostel">
-    {getTranslation("In Hostel / हॉस्टल में", lang)}
-  </option>
+        <option value="In Hostel">
+          {getTranslation("In Hostel / हॉस्टल में", lang)}
+        </option>
 
-  <option value="With Relatives">
-    {getTranslation("With Relatives / रिश्तेदारों के साथ", lang)}
-  </option>
+        <option value="With Relatives">
+          {getTranslation("With Relatives / रिश्तेदारों के साथ", lang)}
+        </option>
 
-  <option value="With Single Parent">
-    {getTranslation("With Single Parent / सिंगल पेरेंट के साथ", lang)}
-  </option>
-</select>
+        <option value="With Single Parent">
+          {getTranslation("With Single Parent / सिंगल पेरेंट के साथ", lang)}
+        </option>
+
+        <option value="Other">
+          {getTranslation("Other / अन्य", lang)}
+        </option>
+      </select>
+
+      {selectVal === "Other" && (
+        <div className="mt-2">
+          <VoiceTextarea
+            label={<Translated text={getTranslation("Description / विवरण", lang)} />}
+            className="form-control"
+            rows="3"
+            name="parenting_history_other"
+            placeholder={getTranslation("Please describe parenting history / कृपया पालन-पोषण इतिहास का विवरण लिखें", lang)}
+            value={otherText}
+            onChange={(e) => {
+              const nextVal = formatParentingHistory("Other", e.target.value);
+              setGenfamilyEditData({
+                ...GenfamiltEditData,
+                parenting_history: nextVal,
+              });
+            }}
+          />
+        </div>
+      )}
+    </>
+  );
+})()}
 
 
 {/* <VoiceTextarea
