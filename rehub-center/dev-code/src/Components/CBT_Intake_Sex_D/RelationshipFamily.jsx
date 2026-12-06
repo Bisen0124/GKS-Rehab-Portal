@@ -680,7 +680,7 @@ function RelationshipFamily() {
       },
       {
         label: getTranslation("Relationships with Family / परिवार के साथ संबंध", lang),
-        value: formData.relationships_with_family,
+        value: formData.family_relationships || formData.relationships_with_family,
       },
     ];
 
