@@ -346,7 +346,11 @@ function RelationshipFamily() {
         return response.json();
       })
       .then((res) => {
-        const irfEntries = res.data || [];
+        const irfEntries = Array.isArray(res?.entries)
+          ? res.entries
+          : Array.isArray(res?.data)
+          ? res.data
+          : [];
 
         const formattedIRFPatients = irfEntries.map((item) => ({
           // Top level

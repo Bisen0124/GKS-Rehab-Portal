@@ -2202,6 +2202,30 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
     return raw ? `Other: ${raw}` : "Other";
   };
 
+  const buildParentingHistoryPayload = (rawVal) => {
+    const { selectVal, otherText } = parseParentingHistory(rawVal);
+    if (selectVal === "Other") {
+      const cleanOther = String(otherText || "").trim();
+      return {
+        parenting_history: "Others",
+        parenting_history_others: cleanOther || null,
+      };
+    }
+    return {
+      parenting_history: selectVal || "",
+      parenting_history_others: null,
+    };
+  };
+
+  const combineParentingHistoryFromApi = (parentingHist, parentingHistOthers) => {
+    const hist = String(parentingHist || "").trim();
+    const oth = String(parentingHistOthers || "").trim();
+    if (/^Other(s)?$/i.test(hist) && oth) {
+      return `Other: ${oth}`;
+    }
+    return hist;
+  };
+
   const buildAbuseHistoryPayload = (rawVal) => {
     const { selectedTypes, description } = parseAbuseHistory(rawVal);
     const cleanArray = (selectedTypes || [])
@@ -2491,7 +2515,7 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
 
       childhood_history: {
         ...buildBirthConditionsPayload(formData.childhood_history.birth_conditions),
-        parenting_history: formData.childhood_history.parenting_history,
+        ...buildParentingHistoryPayload(formData.childhood_history.parenting_history),
         family_conflict: formData.childhood_history.family_conflict,
         sociality_living: formData.childhood_history.sociality_living,
         high_risk_behavior: formData.childhood_history.high_risk_behavior || "NA",
@@ -3000,7 +3024,10 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
         head_of_family: latestGenFamilyData.head_of_family,
         relationships_with_family: latestGenFamilyData.relationships_with_family,
         birth_conditions: combineBirthConditionsFromApi(latestGenFamilyData.birth_conditions),
-        parenting_history: latestGenFamilyData.parenting_history,
+        parenting_history: combineParentingHistoryFromApi(
+          latestGenFamilyData.parenting_history,
+          latestGenFamilyData.parenting_history_others
+        ),
         family_conflict: latestGenFamilyData.family_conflict,
         sociality_living: latestGenFamilyData.sociality_living,
         high_risk_behavior: latestGenFamilyData.high_risk_behavior,
@@ -3243,7 +3270,7 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
 
       childhood_history: {
         ...buildBirthConditionsPayload(GenfamiltEditData.birth_conditions),
-        parenting_history: GenfamiltEditData.parenting_history,
+        ...buildParentingHistoryPayload(GenfamiltEditData.parenting_history),
         family_conflict: GenfamiltEditData.family_conflict,
         sociality_living: GenfamiltEditData.sociality_living,
         high_risk_behavior: GenfamiltEditData.high_risk_behavior || "NA",
@@ -3589,6 +3616,10 @@ console.log(latestGenFamilyData.substance_use_dependency)
         ...latestGenFamilyData?.family_info,
         ...latestGenFamilyData?.family_members,
         ...latestGenFamilyData?.childhood_history,
+        parenting_history: combineParentingHistoryFromApi(
+          latestGenFamilyData?.childhood_history?.parenting_history,
+          latestGenFamilyData?.childhood_history?.parenting_history_others
+        ),
         birth_conditions: combineBirthConditionsFromApi(
           latestGenFamilyData?.childhood_history?.birth_conditions
         ),
@@ -3793,7 +3824,7 @@ console.log(latestGenFamilyData.substance_use_dependency)
 
       childhood_history: {
         ...buildBirthConditionsPayload(GenfamiltEditData.birth_conditions),
-        parenting_history: GenfamiltEditData.parenting_history,
+        ...buildParentingHistoryPayload(GenfamiltEditData.parenting_history),
         family_conflict: GenfamiltEditData.family_conflict,
         sociality_living: GenfamiltEditData.sociality_living,
         high_risk_behavior: GenfamiltEditData.high_risk_behavior || "NA",

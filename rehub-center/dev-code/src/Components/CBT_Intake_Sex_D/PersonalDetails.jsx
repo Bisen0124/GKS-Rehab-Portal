@@ -272,12 +272,15 @@ function PersonalDetails() {
           status: item.status || "Completed",
           date_of_form_filling: item.date_of_form_filling || "",
           occupation: item.occupation || "",
+          occupation_others: item.occupation_others || "",
           father_name: item.father_name || "",
           father_occupation: item.father_occupation || "",
+          father_occupation_others: item.father_occupation_others || "",
           marital_status: item.marital_status || "",
           religion: item.religion || "",
           duration_of_interview: item.duration_of_interview || "",
           living_situation: item.living_situation || "",
+          living_situation_others: item.living_situation_others || "",
         }));
 
         setAllPDEntries(formatted);
@@ -544,13 +547,22 @@ function PersonalDetails() {
         date_of_form_filling: record.date_of_form_filling
           ? record.date_of_form_filling.split("T")[0]
           : getTodayDate(),
-        occupation: record.occupation || "",
+        occupation: combineDropdownWithOtherFromApi(
+          record.occupation,
+          record.occupation_others
+        ),
         father_name: record.father_name || "",
-        father_occupation: record.father_occupation || "",
+        father_occupation: combineDropdownWithOtherFromApi(
+          record.father_occupation,
+          record.father_occupation_others
+        ),
         marital_status: record.marital_status || "",
         religion: record.religion || "",
         duration_of_interview: record.duration_of_interview || "",
-        living_situation: record.living_situation || "",
+        living_situation: combineDropdownWithOtherFromApi(
+          record.living_situation,
+          record.living_situation_others
+        ),
       });
     } catch (error) {
       console.error("Edit fetch error:", error);
@@ -604,6 +616,30 @@ function PersonalDetails() {
     return raw ? `Other: ${raw}` : "Other";
   };
 
+  const combineDropdownWithOtherFromApi = (mainVal, othersVal) => {
+    const main = String(mainVal || "").trim();
+    const oth = String(othersVal || "").trim();
+    if (/^Other(s)?$/i.test(main) && oth) {
+      return `Other: ${oth}`;
+    }
+    return main;
+  };
+
+  const splitDropdownWithOtherForApi = (rawVal, presets, mainKey, othersKey) => {
+    const { selectVal, otherText } = parseDropdownWithOther(rawVal, presets);
+    if (selectVal === "Other") {
+      const cleanOther = String(otherText || "").trim();
+      return {
+        [mainKey]: "Others",
+        [othersKey]: cleanOther || null,
+      };
+    }
+    return {
+      [mainKey]: selectVal || "",
+      [othersKey]: null,
+    };
+  };
+
   // ─── Generic controlled-input handler ────────────────────────────────────────
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -648,9 +684,31 @@ function PersonalDetails() {
         ? `${BASE_URL}/api/personal-details/update-assessment/${personalDetailsId}?branch_id=${branchId}`
         : `${BASE_URL}/api/personal-details/create-assessment?branch_id=${branchId}`;
 
+      const structuredFields = {
+        ...formData,
+        ...splitDropdownWithOtherForApi(
+          formData.occupation,
+          OCCUPATION_PRESETS,
+          "occupation",
+          "occupation_others"
+        ),
+        ...splitDropdownWithOtherForApi(
+          formData.father_occupation,
+          OCCUPATION_PRESETS,
+          "father_occupation",
+          "father_occupation_others"
+        ),
+        ...splitDropdownWithOtherForApi(
+          formData.living_situation,
+          LIVING_SITUATION_PRESETS,
+          "living_situation",
+          "living_situation_others"
+        ),
+      };
+
       const payload = isUpdate
-        ? { branch_id: branchId, ...formData }
-        : { user_id: currentUserId, branch_id: branchId, ...formData };
+        ? { branch_id: branchId, ...structuredFields }
+        : { user_id: currentUserId, branch_id: branchId, ...structuredFields };
 
       const response = await fetch(url, {
         method: isUpdate ? "PUT" : "POST",
@@ -1379,7 +1437,11 @@ function PersonalDetails() {
                         },
                         {
                           label: getTranslation("Occupation / व्यवसाय", lang),
-                          value: viewData.occupation || "—",
+                          value:
+                            combineDropdownWithOtherFromApi(
+                              viewData.occupation,
+                              viewData.occupation_others
+                            ) || "—",
                         },
                         {
                           label: getTranslation(
@@ -1400,7 +1462,11 @@ function PersonalDetails() {
                             "Father's Occupation / पिता का पेशा",
                             lang
                           ),
-                          value: viewData.father_occupation || "—",
+                          value:
+                            combineDropdownWithOtherFromApi(
+                              viewData.father_occupation,
+                              viewData.father_occupation_others
+                            ) || "—",
                         },
                         {
                           label: getTranslation("Religion / धर्म", lang),
@@ -1411,7 +1477,11 @@ function PersonalDetails() {
                             "Living Situation / रहने की स्थिति",
                             lang
                           ),
-                          value: viewData.living_situation || "—",
+                          value:
+                            combineDropdownWithOtherFromApi(
+                              viewData.living_situation,
+                              viewData.living_situation_others
+                            ) || "—",
                         },
                       ].map((item, i) => (
                         <tr key={i}>

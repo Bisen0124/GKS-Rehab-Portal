@@ -680,6 +680,56 @@ function SUDBrief() {
     return items.join(", ");
   };
 
+  const buildSourceOfMoneyPayload = (rawVal) => {
+    const { selectedIds, otherText } = parseMoneySourcesString(rawVal);
+    const arr = [];
+    moneySources.forEach((source) => {
+      if (!selectedIds.has(source.id)) return;
+      if (source.id === "source_any_other") {
+        arr.push("Others");
+      } else {
+        arr.push(getMoneySourceEnglishLabel(source));
+      }
+    });
+    const cleanOther = String(otherText || "").trim();
+    return {
+      source_of_money: arr.length > 0 ? arr : null,
+      source_of_money_others: selectedIds.has("source_any_other")
+        ? cleanOther || null
+        : null,
+    };
+  };
+
+  const combineSourceOfMoneyFromApi = (rawSource, rawOthers) => {
+    const oth = String(rawOthers || "").trim();
+    if (Array.isArray(rawSource)) {
+      const items = [];
+      let hasOther = false;
+      rawSource.forEach((entry) => {
+        const val = String(entry || "").trim();
+        if (!val) return;
+        if (/^(other|others|any other)$/i.test(val)) {
+          hasOther = true;
+        } else {
+          items.push(val);
+        }
+      });
+      if (hasOther || oth) {
+        items.push(oth ? `Any other: ${oth}` : "Any other");
+      }
+      return items.join(", ");
+    }
+    const str = String(rawSource || "").trim();
+    if (!str && oth) return `Any other: ${oth}`;
+    if (/^(other|others|any other)$/i.test(str) && oth) {
+      return `Any other: ${oth}`;
+    }
+    if (oth && !/any other\s*:/i.test(str)) {
+      return str ? `${str}, Any other: ${oth}` : `Any other: ${oth}`;
+    }
+    return str;
+  };
+
   const renderSourceOfMoneyField = (currentVal, onChangeVal, idPrefix = "create") => {
     const { selectedIds, otherText } = parseMoneySourcesString(currentVal);
     const selectedSources = moneySources.filter((s) => selectedIds.has(s.id));
@@ -867,19 +917,24 @@ function SUDBrief() {
           r.days_of_sobriety
       );
 
+    const { expense_more_than_income_arrangement: _removedExpenseField, ...restFormData } = formData;
     const payload = {
       user_id: selectedUser?.user_id, // ✅ corrected
       date_of_assessment: formData.dateOfAssessment?.toISOString(),
-      ...formData,
-      expense_more_than_income_arrangement:
-        formData.expense_more_than_income_arrangement || "NA",
+      ...restFormData,
+      ...buildSourceOfMoneyPayload(formData.source_of_money),
       patient_monthly_income: parseFloat(formData.patient_monthly_income) || 0,
       monthly_family_income: parseFloat(formData.monthly_family_income) || 0,
       daily_spent_on_substance:
         parseFloat(formData.daily_spent_on_substance) || 0,
       recurrence_of_substance_use:
         parseInt(formData.recurrence_of_substance_use) || 0,
-      how_many_times: parseInt(formData.how_many_times) || 0,
+      how_many_times:
+        formData.how_many_times === "" ||
+        formData.how_many_times === null ||
+        formData.how_many_times === undefined
+          ? null
+          : parseInt(formData.how_many_times, 10) || 0,
       treatment_records: cleanedTreatmentRecords,
     };
 
@@ -1141,7 +1196,10 @@ const textareaLabels = {
         patient_monthly_income: latestAssessment.patient_monthly_income,
         monthly_family_income: latestAssessment.monthly_family_income,
         daily_spent_on_substance: latestAssessment.daily_spent_on_substance,
-        source_of_money: latestAssessment.source_of_money,
+        source_of_money: combineSourceOfMoneyFromApi(
+          latestAssessment.source_of_money,
+          latestAssessment.source_of_money_others
+        ),
         expense_more_than_income_arrangement:
           latestAssessment.expense_more_than_income_arrangement,
         substance_abuse_started_when:
@@ -1229,8 +1287,7 @@ const handleSUDBriefUpdate = async () => {
     patient_monthly_income: SUDBriefEditData?.patient_monthly_income || null,
     monthly_family_income: SUDBriefEditData?.monthly_family_income || null,
     daily_spent_on_substance: SUDBriefEditData?.daily_spent_on_substance || null,
-    source_of_money: SUDBriefEditData?.source_of_money || "",
-    expense_more_than_income_arrangement: SUDBriefEditData?.expense_more_than_income_arrangement || "NA",
+    ...buildSourceOfMoneyPayload(SUDBriefEditData?.source_of_money),
     substance_abuse_started_when: SUDBriefEditData?.substance_abuse_started_when || "",
     alcohol_tobacco_experience: SUDBriefEditData?.alcohol_tobacco_experience || "",
     first_substance_experience: SUDBriefEditData?.first_substance_experience || "",
@@ -1246,7 +1303,12 @@ const handleSUDBriefUpdate = async () => {
     substance_effect_physical: SUDBriefEditData?.substance_effect_physical || "",
     chief_complaints: SUDBriefEditData?.chief_complaints || "",
     prior_treatment: SUDBriefEditData?.prior_treatment || "",
-    how_many_times: parseInt(SUDBriefEditData?.how_many_times) || 0,
+    how_many_times:
+      SUDBriefEditData?.how_many_times === "" ||
+      SUDBriefEditData?.how_many_times === null ||
+      SUDBriefEditData?.how_many_times === undefined
+        ? null
+        : parseInt(SUDBriefEditData.how_many_times, 10) || 0,
     treatment_records:
       (SUDBriefEditData?.treatment_records || [])
         .map((t) => ({
@@ -2582,7 +2644,10 @@ onChange={handleInputChange}
                   <tr>
                     <th className="text-start p-3">{getTranslation("Source of Money/धन का स्रोत",lang)}</th>
                     <td className="border p-3">
-                      {viewSUDBriefData.source_of_money}
+                      {combineSourceOfMoneyFromApi(
+                        viewSUDBriefData.source_of_money,
+                        viewSUDBriefData.source_of_money_others
+                      ) || "—"}
                     </td>
                   </tr>
                   <tr>
