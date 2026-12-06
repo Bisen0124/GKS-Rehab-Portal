@@ -4032,7 +4032,6 @@ console.log(latestGenFamilyData.substance_use_dependency)
   <option value="Student">{getTranslation("Student/विद्यार्थी",lang)}</option>
   <option value="Family Business">{getTranslation("Family Business/पारिवारिक व्यवसाय",lang)}</option>
   <option value="Farming">{getTranslation("Farming/खेती",lang)}</option>
-  <option value="Not Working">{getTranslation("Not Working/काम नहीं कर",lang)}</option>
   <option value="NA">{getTranslation("NA/ना",lang)}</option>
 </select>
 
@@ -7267,9 +7266,6 @@ console.log(latestGenFamilyData.substance_use_dependency)
   </option>
   <option value="Farming">
     {getTranslation("Farming/खेती", lang)}
-  </option>
-  <option value="Not Working">
-    {getTranslation("Not Working/काम नहीं कर", lang)}
   </option>
   <option value="NA">
     {getTranslation("NA/ना", lang)}
@@ -10558,9 +10554,6 @@ console.log(latestGenFamilyData.substance_use_dependency)
   </option>
   <option value="Farming">
     {getTranslation("Farming / खेती", lang)}
-  </option>
-  <option value="Not Working">
-    {getTranslation("Not Working / काम नहीं कर", lang)}
   </option>
   <option value="NA">
     {getTranslation("NA / ना", lang)}

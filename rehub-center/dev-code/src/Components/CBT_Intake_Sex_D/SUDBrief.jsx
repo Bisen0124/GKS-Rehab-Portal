@@ -30,6 +30,7 @@ import {
   fdaAdsiction,
   addictionSeverity,
   Remarks,
+  moneySources,
 } from "../../Constant";
 import DatePicker from "react-datepicker";
 import CommonModal from "../UiKits/Modals/common/modal";
@@ -495,7 +496,7 @@ function SUDBrief() {
     duration_of_regular_use: "",
     monthly_family_income: "",
     source_of_money: "",
-    expense_more_than_income_arrangement: "",
+    expense_more_than_income_arrangement: "NA",
     substance_abuse_started_when: "",
     alcohol_tobacco_experience: "",
     first_substance_experience: "",
@@ -548,20 +549,69 @@ function SUDBrief() {
       const branch_id = selectedBranch;
 
       try {
-        const response = await fetch(
-          `https://gks-yjdc.onrender.com/api/users/${targetId}?branch_id=${branch_id}`,
-          {
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `${token}`,
-            },
-          }
-        );
-        const data = await response.json();
-        if (!response.ok) throw new Error("User fetch failed");
+        const [userRes, pfaRes] = await Promise.all([
+          fetch(
+            `https://gks-yjdc.onrender.com/api/users/${targetId}?branch_id=${branch_id}`,
+            {
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `${token}`,
+              },
+            }
+          ),
+          fetch(
+            `https://gks-yjdc.onrender.com/api/pfa/user-assessments/${targetId}?branch_id=${branch_id}`,
+            {
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `${token}`,
+              },
+            }
+          ).catch(() => null),
+        ]);
+
+        const data = await userRes.json();
+        if (!userRes.ok) throw new Error("User fetch failed");
 
         // ✅ store the user object
         setSelectedUser(data.data[0]);
+
+        // ✅ Prefill Dependent To from patient's latest PFA assessment (if not already in saved draft)
+        const hasDraftDependentTo = Boolean(
+          saved?.data?.formData?.dependent_to || saved?.data?.dependent_to
+        );
+        if (!hasDraftDependentTo && pfaRes && pfaRes.ok) {
+          const pfaJson = await pfaRes.json().catch(() => null);
+          const pfaList = Array.isArray(pfaJson?.data)
+            ? pfaJson.data
+            : pfaJson?.data
+            ? [pfaJson.data]
+            : [];
+          const latestPfa = pfaList[0];
+          const rawDep =
+            latestPfa?.dependent_to ??
+            latestPfa?.assessment?.dependent_to ??
+            "";
+          let formattedDep = "";
+          if (Array.isArray(rawDep)) {
+            formattedDep = rawDep.map((s) => String(s || "").trim()).filter(Boolean).join(", ");
+          } else if (typeof rawDep === "string" && rawDep.trim()) {
+            try {
+              const parsed = JSON.parse(rawDep);
+              formattedDep = Array.isArray(parsed)
+                ? parsed.map((s) => String(s || "").trim()).filter(Boolean).join(", ")
+                : rawDep.trim();
+            } catch {
+              formattedDep = rawDep.trim();
+            }
+          }
+          if (formattedDep) {
+            setFormData((prev) => ({
+              ...prev,
+              dependent_to: prev.dependent_to || formattedDep,
+            }));
+          }
+        }
       } catch (error) {
         console.error("Fetch error:", error);
       }
@@ -570,6 +620,195 @@ function SUDBrief() {
 
   //Post Submit SUD brief from data to DB via API Handeler
   const [formData, setFormData] = useState(initialSUDBriefFormData);
+
+  // Source of money multi-select (matching Gen Family)
+  const getMoneySourceEnglishLabel = (source) =>
+    String(source?.label || "").split("/")[0].trim();
+
+  const parseMoneySourcesString = (rawVal) => {
+    const str = String(rawVal || "");
+    const selectedIds = new Set();
+    let otherText = "";
+    if (!str.trim()) return { selectedIds, otherText };
+
+    // Extract "Any other: ..." suffix first so commas/spaces inside otherText stay intact
+    let working = str;
+    const otherMatch = working.match(/(?:^|,\s*)Any other\s*:\s*([\s\S]*)$/i);
+    if (otherMatch) {
+      selectedIds.add("source_any_other");
+      otherText = otherMatch[1];
+      working = working.slice(0, otherMatch.index);
+    }
+
+    const parts = working
+      .split(",")
+      .map((p) => p.trim())
+      .filter(Boolean);
+    const unmatched = [];
+    parts.forEach((part) => {
+      const matched = moneySources.find(
+        (s) =>
+          getMoneySourceEnglishLabel(s).toLowerCase() === part.toLowerCase() ||
+          s.id.toLowerCase() === part.toLowerCase()
+      );
+      if (matched) {
+        selectedIds.add(matched.id);
+      } else {
+        unmatched.push(part);
+      }
+    });
+    if (unmatched.length > 0 && !otherText) {
+      selectedIds.add("source_any_other");
+      otherText = unmatched.join(", ");
+    }
+    return { selectedIds, otherText };
+  };
+
+  const formatMoneySourcesString = (selectedIds, otherText) => {
+    const items = [];
+    let otherEntry = "";
+    moneySources.forEach((source) => {
+      if (!selectedIds.has(source.id)) return;
+      if (source.id === "source_any_other") {
+        const rawOther = String(otherText || "");
+        otherEntry = rawOther ? `Any other: ${rawOther}` : "Any other";
+      } else {
+        items.push(getMoneySourceEnglishLabel(source));
+      }
+    });
+    if (otherEntry) items.push(otherEntry);
+    return items.join(", ");
+  };
+
+  const renderSourceOfMoneyField = (currentVal, onChangeVal, idPrefix = "create") => {
+    const { selectedIds, otherText } = parseMoneySourcesString(currentVal);
+    const selectedSources = moneySources.filter((s) => selectedIds.has(s.id));
+    const selectedLabels = selectedSources.map((s) => {
+      const base = getTranslation(s.label, lang);
+      if (s.id === "source_any_other" && otherText.trim()) {
+        return `${base} (${otherText.trim()})`;
+      }
+      return base;
+    });
+
+    const handleToggle = (sourceId, checked) => {
+      const nextIds = new Set(selectedIds);
+      if (checked) nextIds.add(sourceId);
+      else nextIds.delete(sourceId);
+      const nextOther = nextIds.has("source_any_other") ? otherText : "";
+      onChangeVal(formatMoneySourcesString(nextIds, nextOther));
+    };
+
+    const handleOtherChange = (txt) => {
+      const nextIds = new Set(selectedIds);
+      nextIds.add("source_any_other");
+      onChangeVal(formatMoneySourcesString(nextIds, txt));
+    };
+
+    return (
+      <div className="mb-3">
+        <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+          <label className="form-label mb-0 fw-semibold">
+            {getTranslation("Source of money? / पैसे का स्रोत:", lang)}
+          </label>
+          <span
+            style={{
+              fontSize: "11.5px",
+              fontWeight: 600,
+              padding: "3px 10px",
+              borderRadius: "999px",
+              backgroundColor: selectedSources.length > 0 ? "#24695c" : "#64748b",
+              color: "#ffffff",
+            }}
+          >
+            {selectedSources.length} {getTranslation("Selected / चयनित", lang)}
+          </span>
+        </div>
+
+        <div
+          className="p-3 rounded-3 border"
+          style={{ backgroundColor: "#f8fafc", borderColor: "#e2e8f0" }}
+        >
+          <div className="d-flex flex-wrap gap-2">
+            {moneySources.map((source) => {
+              const inputId = `${idPrefix}-${source.id}`;
+              const isChecked = selectedIds.has(source.id);
+              return (
+                <div
+                  key={source.id}
+                  className="d-inline-flex align-items-center"
+                  style={{
+                    gap: "8px",
+                    backgroundColor: isChecked ? "#ecfdf5" : "#ffffff",
+                    border: isChecked ? "1px solid #24695c" : "1px solid #cbd5e1",
+                    borderRadius: "8px",
+                    padding: "6px 10px",
+                    minHeight: "34px",
+                    lineHeight: 1.2,
+                  }}
+                >
+                  <Input
+                    type="checkbox"
+                    id={inputId}
+                    name={source.id}
+                    className="form-check-input m-0"
+                    style={{ width: "16px", height: "16px", margin: 0, flexShrink: 0, cursor: "pointer" }}
+                    checked={isChecked}
+                    onChange={(e) => handleToggle(source.id, e.target.checked)}
+                  />
+                  <Label
+                    htmlFor={inputId}
+                    className="m-0"
+                    style={{
+                      fontWeight: isChecked ? "600" : "500",
+                      color: isChecked ? "#14532d" : "#334155",
+                      fontSize: "13px",
+                      lineHeight: 1.2,
+                      margin: 0,
+                      cursor: "pointer",
+                      userSelect: "none",
+                    }}
+                  >
+                    {getTranslation(source.label, lang)}
+                  </Label>
+                </div>
+              );
+            })}
+          </div>
+
+          {selectedIds.has("source_any_other") && (
+            <div className="mt-3">
+              <VoiceTextarea
+                className="form-control"
+                placeholder={getTranslation("Please specify / कृपया निर्दिष्ट करें", lang)}
+                name="source_other_text"
+                value={otherText}
+                onChange={(e) => handleOtherChange(e.target.value)}
+              />
+            </div>
+          )}
+
+          <div className="mt-3">
+            <Input
+              type="text"
+              readOnly
+              value={
+                selectedLabels.length > 0
+                  ? `(${selectedLabels.length} ${getTranslation("Selected / चयनित", lang)}) ${selectedLabels.join(", ")}`
+                  : ""
+              }
+              placeholder={getTranslation(
+                "Selected money source(s) will appear here... / चयनित आय के स्रोत यहाँ दिखेंगे...",
+                lang
+              )}
+              className="form-control bg-white fw-semibold"
+              style={{ borderRadius: "8px", height: "38px" }}
+            />
+          </div>
+        </div>
+      </div>
+    );
+  };
 
   //spinner extract from other file
   const selectedSpinner = Data.find(
@@ -632,6 +871,8 @@ function SUDBrief() {
       user_id: selectedUser?.user_id, // ✅ corrected
       date_of_assessment: formData.dateOfAssessment?.toISOString(),
       ...formData,
+      expense_more_than_income_arrangement:
+        formData.expense_more_than_income_arrangement || "NA",
       patient_monthly_income: parseFloat(formData.patient_monthly_income) || 0,
       monthly_family_income: parseFloat(formData.monthly_family_income) || 0,
       daily_spent_on_substance:
@@ -989,7 +1230,7 @@ const handleSUDBriefUpdate = async () => {
     monthly_family_income: SUDBriefEditData?.monthly_family_income || null,
     daily_spent_on_substance: SUDBriefEditData?.daily_spent_on_substance || null,
     source_of_money: SUDBriefEditData?.source_of_money || "",
-    expense_more_than_income_arrangement: SUDBriefEditData?.expense_more_than_income_arrangement || "",
+    expense_more_than_income_arrangement: SUDBriefEditData?.expense_more_than_income_arrangement || "NA",
     substance_abuse_started_when: SUDBriefEditData?.substance_abuse_started_when || "",
     alcohol_tobacco_experience: SUDBriefEditData?.alcohol_tobacco_experience || "",
     first_substance_experience: SUDBriefEditData?.first_substance_experience || "",
@@ -1005,7 +1246,7 @@ const handleSUDBriefUpdate = async () => {
     substance_effect_physical: SUDBriefEditData?.substance_effect_physical || "",
     chief_complaints: SUDBriefEditData?.chief_complaints || "",
     prior_treatment: SUDBriefEditData?.prior_treatment || "",
-    how_many_times: SUDBriefEditData?.how_many_times || null,
+    how_many_times: parseInt(SUDBriefEditData?.how_many_times) || 0,
     treatment_records:
       (SUDBriefEditData?.treatment_records || [])
         .map((t) => ({
@@ -1464,45 +1705,16 @@ const handleSUDBriefUpdate = async () => {
                 </div>
               </div>
 
-              <div class="col-md-6 mb-3">
-                <div class="form-group">
-                  <label class="form-label">
-                    {getTranslation("Source of money? / पैसे का स्रोत:",lang)}
-                  </label>
-                  <Input
-                    name="source_of_money"
-                    type="text"
-                    class="form-control"
-                    value={formData.source_of_money}
-                    onChange={handleInputChange}
-                  />
-                </div>
+              <div className="col-md-12 mb-3">
+                {renderSourceOfMoneyField(
+                  formData.source_of_money,
+                  (val) => setFormData((prev) => ({ ...prev, source_of_money: val })),
+                  "sudbrief-create"
+                )}
               </div>
             </div>
 
             {/* <!-- Full Width Inputs from here onward --> */}
-            <div class="mb-3">
-              <label class="form-label">
-               {getTranslation(" If expenses more than income where do you arrange? / यदि आपके खर्च आय से ज्यादा हैं तो व्यवस्था कँहा से करते हैं?",lang)}
-              </label>
-              {/* <textarea
-                name="expense_more_than_income_arrangement"
-                class="form-control"
-                rows="2"
-                value={formData.expense_more_than_income_arrangement}
-                onChange={handleInputChange}
-              ></textarea> */}
-
-
-<VoiceTextarea
-      name="expense_more_than_income_arrangement"
-      class="form-control"
-      rows="2"
-      value={formData.expense_more_than_income_arrangement}
-      onChange={handleInputChange}
-/>
-
-            </div>
 
             <div class="mb-3">
               <label class="form-label">
@@ -1820,10 +2032,24 @@ const handleSUDBriefUpdate = async () => {
               <table className="table table-bordered">
                 <thead className="table-light">
                   <tr>
-                    <th colspan="2">
+                    <th colSpan="2">
                       {getTranslation("Prior Treatment for substance use Dependency / पदार्थ के उपयोग पर निर्भरता के लिए पूर्व उपचार",lang)}
                     </th>
-                    <th colspan="2">{getTranslation("How Many Times / कितनी बार?",lang)}</th>
+                    <th colSpan="3">
+                      <div className="d-flex align-items-center gap-2 flex-wrap">
+                        <span>{getTranslation("How Many Times / कितनी बार?",lang)}</span>
+                        <Input
+                          type="number"
+                          min="0"
+                          className="form-control form-control-sm"
+                          style={{ maxWidth: "130px" }}
+                          name="how_many_times"
+                          placeholder="0"
+                          value={formData.how_many_times ?? ""}
+                          onChange={handleInputChange}
+                        />
+                      </div>
+                    </th>
                   </tr>
                   <tr>
                     <th>
@@ -1837,7 +2063,7 @@ const handleSUDBriefUpdate = async () => {
                      
                     </th>
                     <th>
-                      {getTranslation("Duration & No. of Times/अवधि एवं संख्या",lang)}
+                      {getTranslation("Duration / अवधि",lang)}
                       <br />
                       
                     </th>
@@ -2360,12 +2586,6 @@ onChange={handleInputChange}
                     </td>
                   </tr>
                   <tr>
-                    <th className="text-start p-3">{getTranslation("Expense Arrangement/व्यय व्यवस्था",lang)}</th>
-                    <td className="border p-3">
-                      {viewSUDBriefData.expense_more_than_income_arrangement}
-                    </td>
-                  </tr>
-                  <tr>
                     <th className="text-start p-3">{getTranslation("Substance Abuse Started/मादक द्रव्यों का सेवन शुरू",lang)}</th>
                     <td className="border p-3">
                       {viewSUDBriefData.substance_abuse_started_when}
@@ -2501,7 +2721,6 @@ onChange={handleInputChange}
               "last_30_days_quantity",
               "duration_of_regular_use",
               "monthly_family_income",
-              "source_of_money",
             ].map((field, idx) => (
               <div key={idx} className="col-md-6 mb-3">
                 <div className="form-group">
@@ -2520,11 +2739,21 @@ onChange={handleInputChange}
                 </div>
               </div>
             ))}
+            <div className="col-md-12">
+              {renderSourceOfMoneyField(
+                SUDBriefEditData?.source_of_money,
+                (val) =>
+                  setSUDBriefEditData((prev) => ({
+                    ...prev,
+                    source_of_money: val,
+                  })),
+                "sudbrief-edit"
+              )}
+            </div>
           </div>
 
           {/* Textareas */}
           {[
-            "expense_more_than_income_arrangement",
             "substance_abuse_started_when",
             "alcohol_tobacco_experience",
             "first_substance_experience",
@@ -2589,6 +2818,30 @@ onChange={handleInputChange}
             </label>
             <table className="table table-bordered">
               <thead className="table-light">
+                <tr>
+                  <th colSpan="2">
+                    {getTranslation("Prior Treatment for substance use Dependency/पदार्थ उपयोग निर्भरता के लिए पूर्व उपचार",lang)}
+                  </th>
+                  <th colSpan="3">
+                    <div className="d-flex align-items-center gap-2 flex-wrap">
+                      <span>{getTranslation("How Many Times / कितनी बार?",lang)}</span>
+                      <Input
+                        type="number"
+                        min="0"
+                        className="form-control form-control-sm"
+                        style={{ maxWidth: "130px" }}
+                        placeholder="0"
+                        value={SUDBriefEditData?.how_many_times ?? ""}
+                        onChange={(e) =>
+                          setSUDBriefEditData((prev) => ({
+                            ...prev,
+                            how_many_times: e.target.value,
+                          }))
+                        }
+                      />
+                    </div>
+                  </th>
+                </tr>
                 <tr>
                   <th>{getTranslation("Year/वर्ष",lang)}</th>
                   <th>{getTranslation("Place/जगह",lang)}</th>

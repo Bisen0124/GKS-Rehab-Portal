@@ -1700,8 +1700,8 @@ const SubmitIRFReadmissionFormHandler = async (e) => {
 
 <select
   className="form-control"
-  name="relationship_status"
-  value={formData.relationship_status}
+  name="marriage_arrangement"
+  value={formData.marriage_arrangement}
   onChange={handleChange}
 >
   <option value="">{getTranslation("Select / चुनें", lang)}</option>
@@ -1753,6 +1753,7 @@ const SubmitIRFReadmissionFormHandler = async (e) => {
 
               {/* Members Table */}
               <div className="col-md-12">
+                <h5 className="fw-bold mb-2">{getTranslation("Family Details / परिवार का विवरण", lang)}</h5>
                 <div className="table-responsive">
                   <Table bordered>
                     <thead>
@@ -1879,11 +1880,11 @@ const SubmitIRFReadmissionFormHandler = async (e) => {
                     <thead>
                       <tr>
                         <th>{getTranslation("Mother Side/मातृ पक्ष",lang)}</th>
-                        <th>{getTranslation("Alcohol/शराब",lang)}</th>
+                        <th>{getTranslation("NA / लागू नहीं", lang)}</th>
                         <th>{getTranslation("substance/पदार्थ",lang)}</th>
                         <th>{getTranslation("Psych/साइक",lang)}</th>
                         <th>{getTranslation("Father Side/पिता पक्ष",lang)}</th>
-                        <th>{getTranslation("Alcohol/शराब",lang)}</th>
+                        <th>{getTranslation("NA / लागू नहीं", lang)}</th>
                         <th>{getTranslation("substance/पदार्थ",lang)}</th>
                         <th>{getTranslation("Psych/साइक",lang)}</th>
                       </tr>
@@ -2846,7 +2847,7 @@ const SubmitIRFReadmissionFormHandler = async (e) => {
                         <thead>
                           <tr>
                             <th>{getTranslation("Member/सदस्य",lang)}</th>
-                            <th>{getTranslation("Alcohol/शराब",lang)}</th>
+                            <th>{getTranslation("NA / लागू नहीं", lang)}</th>
                             <th>{getTranslation("Substance/पदार्थ",lang)}</th>
                             <th>{getTranslation("Psych/साइक",lang)}</th>
                           </tr>
@@ -2876,7 +2877,7 @@ const SubmitIRFReadmissionFormHandler = async (e) => {
                         <thead>
                           <tr>
                             <th>{getTranslation("Member/सदस्य",lang)}</th>
-                            <th>{getTranslation("Alcohol/शराब",lang)}</th>
+                            <th>{getTranslation("NA / लागू नहीं", lang)}</th>
                             <th>{getTranslation("Substance/पदार्थ",lang)}</th>
                             <th>{getTranslation("Psych/साइक",lang)}</th>
                           </tr>
@@ -3200,6 +3201,7 @@ const SubmitIRFReadmissionFormHandler = async (e) => {
 
     {/* Members Table */}
     <div className="col-md-12">
+      <h5 className="fw-bold mb-2">{getTranslation("Family Details / परिवार का विवरण", lang)}</h5>
       <div className="table-responsive">
         <Table bordered>
           <thead>
@@ -3299,11 +3301,11 @@ const SubmitIRFReadmissionFormHandler = async (e) => {
           <thead>
             <tr>
             <th>{getTranslation("Mother Side/मातृ पक्ष",lang)}</th>
-            <th>{getTranslation("Alcohol/शराब",lang)}</th>
+            <th>{getTranslation("NA / लागू नहीं", lang)}</th>
             <th>{getTranslation("substance/पदार्थ",lang)}</th>
             <th>{getTranslation("Psych/साइक",lang)}</th>
             <th>{getTranslation("Father Side/पिता पक्ष",lang)}</th>
-            <th>{getTranslation("Alcohol/शराब",lang)}</th>
+            <th>{getTranslation("NA / लागू नहीं", lang)}</th>
             <th>{getTranslation("substance/पदार्थ",lang)}</th>
             <th>{getTranslation("Psych/साइक",lang)}</th>
             </tr>
@@ -3807,6 +3809,7 @@ const SubmitIRFReadmissionFormHandler = async (e) => {
 
         {/* Members Table */}
         <div className="col-md-12">
+          <h5 className="fw-bold mb-2">{getTranslation("Family Details / परिवार का विवरण", lang)}</h5>
           <div className="table-responsive">
             <Table bordered>
               <thead>
@@ -3925,11 +3928,11 @@ const SubmitIRFReadmissionFormHandler = async (e) => {
           <thead>
             <tr>
             <th>{getTranslation("Mother Side/मातृ पक्ष",lang)}</th>
-            <th>{getTranslation("Alcohol/शराब",lang)}</th>
+            <th>{getTranslation("NA / लागू नहीं", lang)}</th>
             <th>{getTranslation("substance/पदार्थ",lang)}</th>
             <th>{getTranslation("Psych/साइक",lang)}</th>
             <th>{getTranslation("Father Side/पिता पक्ष",lang)}</th>
-            <th>{getTranslation("Alcohol/शराब",lang)}</th>
+            <th>{getTranslation("NA / लागू नहीं", lang)}</th>
             <th>{getTranslation("substance/पदार्थ",lang)}</th>
             <th>{getTranslation("Psych/साइक",lang)}</th>
             </tr>

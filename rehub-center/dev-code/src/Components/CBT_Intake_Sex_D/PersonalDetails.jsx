@@ -568,6 +568,42 @@ function PersonalDetails() {
     }
   };
 
+  // ─── Dropdown + "Other" description helpers (matching Gen Family) ───────────
+  const OCCUPATION_PRESETS = [
+    "Business",
+    "Student",
+    "Family Business",
+    "Farming",
+    "NA",
+  ];
+
+  const LIVING_SITUATION_PRESETS = ["Single", "With Family", "Joint Family"];
+
+  const parseDropdownWithOther = (rawVal, presets) => {
+    const str = String(rawVal || "");
+    const trimmed = str.trim();
+    if (!trimmed) return { selectVal: "", otherText: "" };
+    if (presets.includes(trimmed)) {
+      return { selectVal: trimmed, otherText: "" };
+    }
+    if (/^Other(s)?\s*:/i.test(str)) {
+      return {
+        selectVal: "Other",
+        otherText: str.replace(/^Other(s)?\s*:\s?/i, ""),
+      };
+    }
+    if (/^Other(s)?$/i.test(trimmed)) {
+      return { selectVal: "Other", otherText: "" };
+    }
+    return { selectVal: "Other", otherText: str };
+  };
+
+  const formatDropdownWithOther = (selectVal, otherText) => {
+    if (selectVal !== "Other") return selectVal || "";
+    const raw = String(otherText || "");
+    return raw ? `Other: ${raw}` : "Other";
+  };
+
   // ─── Generic controlled-input handler ────────────────────────────────────────
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -955,42 +991,6 @@ function PersonalDetails() {
               <div className="col-md-6">
                 <FormGroup className="form-group">
                   <Label>
-                    {getTranslation(
-                      "Duration of Interview / साक्षात्कार की अवधि",
-                      lang
-                    )}
-                  </Label>
-                  <Input
-                    type="text"
-                    name="duration_of_interview"
-                    placeholder={getTranslation(
-                      "e.g. 45 minutes/उदा. 45 मिनट",
-                      lang
-                    )}
-                    value={formData.duration_of_interview}
-                    onChange={handleInputChange}
-                  />
-                </FormGroup>
-              </div>
-            </div>
-
-            <div className="row">
-              <div className="col-md-6">
-                <FormGroup className="form-group">
-                  <Label>
-                    {getTranslation("Occupation / व्यवसाय", lang)}
-                  </Label>
-                  <Input
-                    type="text"
-                    name="occupation"
-                    value={formData.occupation}
-                    onChange={handleInputChange}
-                  />
-                </FormGroup>
-              </div>
-              <div className="col-md-6">
-                <FormGroup className="form-group">
-                  <Label>
                     {getTranslation("Marital Status / वैवाहिक स्थिति", lang)}
                   </Label>
                   <Input
@@ -1026,14 +1026,82 @@ function PersonalDetails() {
               <div className="col-md-6">
                 <FormGroup className="form-group">
                   <Label>
-                    {getTranslation("Father's Name / पिता का नाम", lang)}
+                    {getTranslation("Occupation / व्यवसाय", lang)}
                   </Label>
-                  <Input
-                    type="text"
-                    name="father_name"
-                    value={formData.father_name}
-                    onChange={handleInputChange}
-                  />
+                  {(() => {
+                    const { selectVal, otherText } = parseDropdownWithOther(
+                      formData.occupation,
+                      OCCUPATION_PRESETS
+                    );
+                    return (
+                      <>
+                        <Input
+                          type="select"
+                          name="occupation"
+                          value={selectVal}
+                          onChange={(e) => {
+                            const nextSelect = e.target.value;
+                            const nextVal = formatDropdownWithOther(
+                              nextSelect,
+                              nextSelect === "Other" ? otherText : ""
+                            );
+                            setFormData((prev) => ({
+                              ...prev,
+                              occupation: nextVal,
+                            }));
+                          }}
+                        >
+                          <option value="">
+                            {getTranslation("Select / चुनें", lang)}
+                          </option>
+                          <option value="Business">
+                            {getTranslation("Business / व्यापार", lang)}
+                          </option>
+                          <option value="Student">
+                            {getTranslation("Student / विद्यार्थी", lang)}
+                          </option>
+                          <option value="Family Business">
+                            {getTranslation(
+                              "Family Business / पारिवारिक व्यवसाय",
+                              lang
+                            )}
+                          </option>
+                          <option value="Farming">
+                            {getTranslation("Farming / खेती", lang)}
+                          </option>
+                          <option value="NA">
+                            {getTranslation("NA / लागू नहीं", lang)}
+                          </option>
+                          <option value="Other">
+                            {getTranslation("Other / अन्य", lang)}
+                          </option>
+                        </Input>
+                        {selectVal === "Other" && (
+                          <Input
+                            type="textarea"
+                            rows="2"
+                            className="form-control mt-2"
+                            name="occupation_other"
+                            placeholder={getTranslation(
+                              "Describe occupation... / व्यवसाय का विवरण लिखें...",
+                              lang
+                            )}
+                            value={otherText}
+                            onChange={(e) => {
+                              const nextVal = formatDropdownWithOther(
+                                "Other",
+                                e.target.value
+                              );
+                              setFormData((prev) => ({
+                                ...prev,
+                                occupation: nextVal,
+                              }));
+                            }}
+                          />
+                        )}
+                      </>
+                    );
+                  })()}
                 </FormGroup>
               </div>
               <div className="col-md-6">
@@ -1041,12 +1109,80 @@ function PersonalDetails() {
                   <Label>
                     {getTranslation("Father's Occupation / पिता का पेशा", lang)}
                   </Label>
-                  <Input
-                    type="text"
-                    name="father_occupation"
-                    value={formData.father_occupation}
-                    onChange={handleInputChange}
-                  />
+                  {(() => {
+                    const { selectVal, otherText } = parseDropdownWithOther(
+                      formData.father_occupation,
+                      OCCUPATION_PRESETS
+                    );
+                    return (
+                      <>
+                        <Input
+                          type="select"
+                          name="father_occupation"
+                          value={selectVal}
+                          onChange={(e) => {
+                            const nextSelect = e.target.value;
+                            const nextVal = formatDropdownWithOther(
+                              nextSelect,
+                              nextSelect === "Other" ? otherText : ""
+                            );
+                            setFormData((prev) => ({
+                              ...prev,
+                              father_occupation: nextVal,
+                            }));
+                          }}
+                        >
+                          <option value="">
+                            {getTranslation("Select / चुनें", lang)}
+                          </option>
+                          <option value="Business">
+                            {getTranslation("Business / व्यापार", lang)}
+                          </option>
+                          <option value="Student">
+                            {getTranslation("Student / विद्यार्थी", lang)}
+                          </option>
+                          <option value="Family Business">
+                            {getTranslation(
+                              "Family Business / पारिवारिक व्यवसाय",
+                              lang
+                            )}
+                          </option>
+                          <option value="Farming">
+                            {getTranslation("Farming / खेती", lang)}
+                          </option>
+                          <option value="NA">
+                            {getTranslation("NA / लागू नहीं", lang)}
+                          </option>
+                          <option value="Other">
+                            {getTranslation("Other / अन्य", lang)}
+                          </option>
+                        </Input>
+                        {selectVal === "Other" && (
+                          <Input
+                            type="textarea"
+                            rows="2"
+                            className="form-control mt-2"
+                            name="father_occupation_other"
+                            placeholder={getTranslation(
+                              "Describe father's occupation... / पिता के पेशे का विवरण लिखें...",
+                              lang
+                            )}
+                            value={otherText}
+                            onChange={(e) => {
+                              const nextVal = formatDropdownWithOther(
+                                "Other",
+                                e.target.value
+                              );
+                              setFormData((prev) => ({
+                                ...prev,
+                                father_occupation: nextVal,
+                              }));
+                            }}
+                          />
+                        )}
+                      </>
+                    );
+                  })()}
                 </FormGroup>
               </div>
             </div>
@@ -1055,12 +1191,12 @@ function PersonalDetails() {
               <div className="col-md-6">
                 <FormGroup className="form-group">
                   <Label>
-                    {getTranslation("Living Situation / रहने की स्थिति", lang)}
+                    {getTranslation("Father's Name / पिता का नाम", lang)}
                   </Label>
                   <Input
-                    type="textarea"
-                    name="living_situation"
-                    value={formData.living_situation}
+                    type="text"
+                    name="father_name"
+                    value={formData.father_name}
                     onChange={handleInputChange}
                   />
                 </FormGroup>
@@ -1076,6 +1212,84 @@ function PersonalDetails() {
                     value={formData.religion}
                     onChange={handleInputChange}
                   />
+                </FormGroup>
+              </div>
+            </div>
+
+            <div className="row">
+              <div className="col-md-6">
+                <FormGroup className="form-group">
+                  <Label>
+                    {getTranslation("Living Situation / रहने की स्थिति", lang)}
+                  </Label>
+                  {(() => {
+                    const { selectVal, otherText } = parseDropdownWithOther(
+                      formData.living_situation,
+                      LIVING_SITUATION_PRESETS
+                    );
+                    return (
+                      <>
+                        <Input
+                          type="select"
+                          name="living_situation"
+                          value={selectVal}
+                          onChange={(e) => {
+                            const nextSelect = e.target.value;
+                            const nextVal = formatDropdownWithOther(
+                              nextSelect,
+                              nextSelect === "Other" ? otherText : ""
+                            );
+                            setFormData((prev) => ({
+                              ...prev,
+                              living_situation: nextVal,
+                            }));
+                          }}
+                        >
+                          <option value="">
+                            {getTranslation("Select / चुनें", lang)}
+                          </option>
+                          <option value="Single">
+                            {getTranslation("Single / अकेला", lang)}
+                          </option>
+                          <option value="With Family">
+                            {getTranslation("With Family / परिवार के साथ", lang)}
+                          </option>
+                          <option value="Joint Family">
+                            {getTranslation(
+                              "Joint Family / संयुक्त परिवार",
+                              lang
+                            )}
+                          </option>
+                          <option value="Other">
+                            {getTranslation("Other / अन्य", lang)}
+                          </option>
+                        </Input>
+                        {selectVal === "Other" && (
+                          <Input
+                            type="textarea"
+                            rows="2"
+                            className="form-control mt-2"
+                            name="living_situation_other"
+                            placeholder={getTranslation(
+                              "Describe living situation... / रहने की स्थिति का विवरण लिखें...",
+                              lang
+                            )}
+                            value={otherText}
+                            onChange={(e) => {
+                              const nextVal = formatDropdownWithOther(
+                                "Other",
+                                e.target.value
+                              );
+                              setFormData((prev) => ({
+                                ...prev,
+                                living_situation: nextVal,
+                              }));
+                            }}
+                          />
+                        )}
+                      </>
+                    );
+                  })()}
                 </FormGroup>
               </div>
             </div>
@@ -1162,13 +1376,6 @@ function PersonalDetails() {
                                 viewData.date_of_form_filling
                               ).toLocaleDateString("en-IN")
                             : "—",
-                        },
-                        {
-                          label: getTranslation(
-                            "Duration of Interview / साक्षात्कार की अवधि",
-                            lang
-                          ),
-                          value: viewData.duration_of_interview || "—",
                         },
                         {
                           label: getTranslation("Occupation / व्यवसाय", lang),

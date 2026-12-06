@@ -514,18 +514,148 @@ function CBT() {
 
   //Questions
   const [patientScores, setPatientScores] = useState({});
-  // Handle score change
+  // Handle score change (allows 0 and clearing the input)
   const handleScoreChange = (id, maxScore, value) => {
-    const score = Math.min(Math.max(parseInt(value) || 0, 0), maxScore);
+    if (value === "") {
+      setPatientScores((prev) => ({ ...prev, [id]: "" }));
+      return;
+    }
+    const parsed = parseInt(value, 10);
+    if (isNaN(parsed)) return;
+    const score = Math.min(Math.max(parsed, 0), maxScore);
     setPatientScores((prev) => ({ ...prev, [id]: score }));
   };
 
 
   // Calculate total score
   const totalScore = Cognitivequestions.reduce(
-    (sum, q) => sum + (patientScores[q.id] || 0),
+    (sum, q) => sum + (Number(patientScores[q.id]) || 0),
     0
   );
+
+  // CBT Test Interpretation breakdown (matches FDA Severity Scale Breakdown design)
+  const CBT_INTERPRETATION_ROWS = [
+    {
+      min: 0,
+      max: 10,
+      range: "Below 10 / 10 से कम",
+      interpretation: "Impaired / क्षीण",
+      textColor: "#b91c1c",
+      bgColor: "#fee2e2",
+    },
+    {
+      min: 11,
+      max: 24,
+      range: "11 to 24 / 11 से 24",
+      interpretation: "Normal / सामान्य",
+      textColor: "#b45309",
+      bgColor: "#fef3c7",
+    },
+    {
+      min: 25,
+      max: 30,
+      range: "25 to 30 / 25 से 30",
+      interpretation: "Intact / पूर्णतः स्वस्थ",
+      textColor: "#15803d",
+      bgColor: "#dcfce7",
+    },
+  ];
+
+  const getCbtInterpretationMatch = (score) => {
+    const n = Math.max(0, Math.min(30, Number(score) || 0));
+    return (
+      CBT_INTERPRETATION_ROWS.find((row) => n >= row.min && n <= row.max) ||
+      CBT_INTERPRETATION_ROWS[0]
+    );
+  };
+
+  const renderCbtInterpretationSection = (score) => {
+    const numericScore = Math.max(0, Math.min(30, Number(score) || 0));
+    const matched = getCbtInterpretationMatch(numericScore);
+    return (
+      <div
+        className="mt-3 mb-2 p-3 rounded-3 border bg-white"
+        style={{ pageBreakInside: "avoid", breakInside: "avoid" }}
+      >
+        <div className="row g-3 align-items-end mb-3">
+          <div className="col-md-4 col-sm-6">
+            <Label className="fw-semibold text-dark mb-1" style={{ fontSize: "13px" }}>
+              {getTranslation("Total Score / कुल स्कोर", lang)}
+            </Label>
+            <Input
+              type="text"
+              readOnly
+              value={`${numericScore} / 30`}
+              className="form-control fw-bold text-center"
+              style={{
+                backgroundColor: matched.bgColor,
+                color: matched.textColor,
+                borderColor: matched.textColor,
+              }}
+            />
+          </div>
+          <div className="col-md-8 col-sm-6">
+            <Label className="fw-semibold text-dark mb-1" style={{ fontSize: "13px" }}>
+              {getTranslation("Test Interpretation / परीक्षण व्याख्या", lang)}
+            </Label>
+            <Input
+              type="text"
+              readOnly
+              value={getTranslation(matched.interpretation, lang)}
+              className="form-control fw-semibold"
+              style={{
+                backgroundColor: matched.bgColor,
+                color: matched.textColor,
+                borderColor: matched.textColor,
+              }}
+            />
+          </div>
+        </div>
+
+        <div className="table-responsive">
+          <Table bordered size="sm" className="mb-0" style={{ fontSize: "12.5px" }}>
+            <thead>
+              <tr>
+                <th
+                  colSpan="2"
+                  className="text-center fw-bold py-2"
+                  style={{ backgroundColor: "#fef08a", color: "#1e293b" }}
+                >
+                  {getTranslation("Test Interpretation / परीक्षण व्याख्या", lang)}
+                </th>
+              </tr>
+              <tr style={{ backgroundColor: "#f1f5f9" }}>
+                <th style={{ width: "40%" }}>{getTranslation("Score / स्कोर", lang)}</th>
+                <th style={{ width: "60%" }}>{getTranslation("Interpretation / व्याख्या", lang)}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {CBT_INTERPRETATION_ROWS.map((row) => {
+                const isActive = numericScore >= row.min && numericScore <= row.max;
+                return (
+                  <tr
+                    key={row.range}
+                    style={
+                      isActive
+                        ? {
+                            backgroundColor: row.bgColor,
+                            color: row.textColor,
+                            fontWeight: 700,
+                          }
+                        : undefined
+                    }
+                  >
+                    <td>{getTranslation(row.range, lang)}</td>
+                    <td>{getTranslation(row.interpretation, lang)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </Table>
+        </div>
+      </div>
+    );
+  };
 
 
   //Create CBT form handler
@@ -1389,7 +1519,7 @@ const token = localStorage.getItem("Authorization");
                           type="number"
                           min="0"
                           max={q.maxScore}
-                          value={patientScores[q.id] || ""}
+                          value={patientScores[q.id] ?? ""}
                           onChange={(e) =>
                             handleScoreChange(q.id, q.maxScore, e.target.value)
                           }
@@ -1406,6 +1536,7 @@ const token = localStorage.getItem("Authorization");
                   </tr>
                 </tbody>
               </Table>
+              {renderCbtInterpretationSection(totalScore)}
             </div>
             <div className="row px-3">
               <div className="col-md-12 mt-4">
@@ -1577,16 +1708,29 @@ const token = localStorage.getItem("Authorization");
                   type="number"
                   min="0"
                   max={q.maxScore}
-                  value={CBTpreefillData[score_key] || ""}
+                  value={CBTpreefillData[score_key] ?? ""}
                   onChange={(e) => {
-                    const val = parseInt(e.target.value);
+                    const raw = e.target.value;
+                    if (raw === "") {
+                      const updatedData = {
+                        ...CBTpreefillData,
+                        [score_key]: "",
+                      };
+                      updatedData.total_score = scoreKeys.reduce(
+                        (sum, key) => sum + (Number(updatedData[key]) || 0),
+                        0
+                      );
+                      setCBTpreefillData(updatedData);
+                      return;
+                    }
+                    const val = parseInt(raw, 10);
                     if (!isNaN(val) && val >= 0 && val <= q.maxScore) {
                       const updatedData = {
                         ...CBTpreefillData,
                         [score_key]: val,
                       };
                       updatedData.total_score = scoreKeys.reduce(
-                        (sum, key) => sum + (updatedData[key] || 0),
+                        (sum, key) => sum + (Number(updatedData[key]) || 0),
                         0
                       );
                       setCBTpreefillData(updatedData);
@@ -1606,6 +1750,7 @@ const token = localStorage.getItem("Authorization");
         </tr>
       </tbody>
     </Table>
+    {renderCbtInterpretationSection(CBTpreefillData.total_score || 0)}
   </div>
   <div className="row">
     {/* Each editable field */}
@@ -1817,6 +1962,7 @@ const token = localStorage.getItem("Authorization");
         </tr>
       </tbody>
     </Table>
+    {renderCbtInterpretationSection(viewCBTData.total_score || 0)}
   </div>
 )}
 
@@ -1925,16 +2071,29 @@ const token = localStorage.getItem("Authorization");
                   type="number"
                   min="0"
                   max={q.maxScore}
-                  value={CBTindividuallUpdateData[score_key] || ""}
+                  value={CBTindividuallUpdateData[score_key] ?? ""}
                   onChange={(e) => {
-                    const val = parseInt(e.target.value);
+                    const raw = e.target.value;
+                    if (raw === "") {
+                      const updatedData = {
+                        ...CBTindividuallUpdateData,
+                        [score_key]: "",
+                      };
+                      updatedData.total_score = scoreKeys.reduce(
+                        (sum, key) => sum + (Number(updatedData[key]) || 0),
+                        0
+                      );
+                      setCBTindividuallUpdateData(updatedData);
+                      return;
+                    }
+                    const val = parseInt(raw, 10);
                     if (!isNaN(val) && val >= 0 && val <= q.maxScore) {
                       const updatedData = {
                         ...CBTindividuallUpdateData,
                         [score_key]: val,
                       };
                       updatedData.total_score = scoreKeys.reduce(
-                        (sum, key) => sum + (updatedData[key] || 0),
+                        (sum, key) => sum + (Number(updatedData[key]) || 0),
                         0
                       );
                       setCBTindividuallUpdateData(updatedData);
@@ -1954,6 +2113,7 @@ const token = localStorage.getItem("Authorization");
         </tr>
       </tbody>
     </Table>
+    {renderCbtInterpretationSection(CBTindividuallUpdateData.total_score || 0)}
   </div>
   <div className="row">
     {/* Each editable field */}
