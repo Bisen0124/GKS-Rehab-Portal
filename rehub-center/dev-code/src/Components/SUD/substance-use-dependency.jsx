@@ -1247,6 +1247,15 @@ function SUD() {
             {/* SUD all user entries data list into data table end */}
 
 
+            <style>{`
+                .sud-sticky-table thead th {
+                    position: sticky;
+                    top: -20px;
+                    z-index: 10;
+                    background-color: #f8f9fa !important;
+                    box-shadow: 0 -2px 0 #f8f9fa, inset 0 1px 0 #dee2e6, inset 0 -2px 0 #dee2e6, 0 2px 6px rgba(0, 0, 0, 0.08);
+                }
+            `}</style>
             {/* Create SUD form popup modal start */}
             <CommonModal
                 isOpen={modal}
@@ -1254,7 +1263,7 @@ function SUD() {
                 toggler={closePFAModal}
                 maxWidth="1200px"
             >
-                <div className="col-md-12 table-responsive">
+                <div className="col-md-12">
                     <DraftNoticeBanner
                         draftTimestamp={draftTimestamp}
                         formKey="sud"
@@ -1300,7 +1309,8 @@ function SUD() {
                                 </FormGroup>
                             </div>
                         </div>
-                        <Table className="table table-bordered m-3">
+                        <div className="px-3">
+                        <Table className="table table-bordered sud-sticky-table">
                             <thead>
                                 <tr>
                                     <th>{getTranslation("Serial No/सीरीयल नम्बर",lang)}</th>
@@ -1384,6 +1394,7 @@ function SUD() {
                                 ))}
                             </tbody>
                         </Table>
+                        </div>
 
 
                         <div className="mt-4 mb-3 px-3">
@@ -1476,7 +1487,7 @@ function SUD() {
 
 
                         <div className="col-md-12">
-                            <Table className="table table-bordered">
+                            <Table className="table table-bordered sud-sticky-table">
                                 <thead>
                                     <tr>
                                     <th>{getTranslation("Serial No/सीरीयल नम्बर",lang)}</th>
@@ -1704,8 +1715,8 @@ function SUD() {
                               </Badge>
                             </div>
                             <div className="card-body p-3 p-md-4">
-                              <div className="table-responsive rounded-3 border">
-                                <table className="table table-hover align-middle mb-0">
+                              <div className="rounded-3 border">
+                                <table className="table table-hover align-middle mb-0 sud-sticky-table">
                                   <thead style={{ backgroundColor: "#f1f5f9" }}>
                                     <tr>
                                       <th className="py-2 px-3 text-secondary text-uppercase fw-semibold" style={{ fontSize: "12px" }}>#</th>
@@ -1810,7 +1821,7 @@ function SUD() {
 
 
                         <div className="col-md-12">
-                            <Table className="table table-bordered">
+                            <Table className="table table-bordered sud-sticky-table">
                                 <thead>
                                     <tr>
                                     <th>{getTranslation("Serial No/सीरीयल नम्बर",lang)}</th>
