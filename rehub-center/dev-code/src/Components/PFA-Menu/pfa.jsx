@@ -108,6 +108,7 @@ import VoiceTextarea from "../VoiceTextarea/VoiceTextarea";
 import { printElementAsPdf, downloadElementAsPdf } from "../../utils/pdfPrintHelper";
 import TableExportButtons from "../Common/TableExportButtons";
 import { filterPendingTopTableRows } from "../../utils/tableFilterHelper";
+import { confirmAndSoftDelete, filterSoftDeletedRows, getCompletedRowKey } from "../../utils/softDeleteHelper";
 import { SaveDraftButton, DraftNoticeBanner } from "../Common/SaveDraftButton";
 import { loadDraft, clearDraft, safeDate } from "../../utils/formDraftManager";
 import ModalActionButtons from "../Common/ModalActionButtons";
@@ -968,6 +969,23 @@ const tablePFAPatientListColumns = [
           onClick={() => handleAllPFAEditData(row.user_id)}
           title={getTranslation("Edit/संपादन करना", lang)}
         />
+            <TableActionButton
+              type="delete"
+              onClick={() =>
+                confirmAndSoftDelete({
+                  moduleKey: "pfa",
+                  branchId: selectedBranch,
+                  row,
+                  deleteUrl: `https://gks-yjdc.onrender.com/api/pfa/delete-assessment/${row.pfa_id || row.user_id}?branch_id=${selectedBranch}`,
+                  lang,
+                  onDeleted: (key) => {
+                    setgetpfaData((prev) => prev.filter((r) => getCompletedRowKey(r) !== key));
+                    setpfaFilterData((prev) => prev.filter((r) => getCompletedRowKey(r) !== key));
+                  },
+                })
+              }
+              title={getTranslation("Delete / हटाएँ", lang)}
+            />
       </ActionButtonsGroup>
     ),
   },
@@ -3297,7 +3315,7 @@ const parseDateString = (dateStr) => {
                       </div>
                       <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                         <TableExportButtons
-                          data={filterPendingTopTableRows(filteredData, getpfaData)}
+                          data={filterPendingTopTableRows(filteredData, filterSoftDeletedRows(getpfaData, "pfa", selectedBranch))}
                           columns={tableColumns}
                           filename="PFA_Registration_List"
                           title={getTranslation("Patient First Assessment (PFA) Registration List / रोगी प्रथम मूल्यांकन पंजीकरण सूची", lang)}
@@ -3310,7 +3328,7 @@ const parseDateString = (dateStr) => {
                       </div>
                     ) : (
                       <DataTable
-                        data={filterPendingTopTableRows(filteredData, getpfaData)}
+                        data={filterPendingTopTableRows(filteredData, filterSoftDeletedRows(getpfaData, "pfa", selectedBranch))}
                         columns={tableColumns}
                         striped
                         center
@@ -3363,7 +3381,7 @@ const parseDateString = (dateStr) => {
                       </div>
                       <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                         <TableExportButtons
-                          data={pfaFilterData}
+                          data={filterSoftDeletedRows(pfaFilterData, "pfa", selectedBranch)}
                           columns={tablePFAPatientListColumns}
                           filename="All_PFA_Patient_List"
                           title={getTranslation("All Patient First Assessment (PFA) List / सभी रोगी प्रथम मूल्यांकन (पीएफए) सूची", lang)}
@@ -3376,7 +3394,7 @@ const parseDateString = (dateStr) => {
                       </div>
                     ) : (
                       <DataTable
-                        data={pfaFilterData}
+                        data={filterSoftDeletedRows(pfaFilterData, "pfa", selectedBranch)}
                         columns={tablePFAPatientListColumns}
                         striped
                         center

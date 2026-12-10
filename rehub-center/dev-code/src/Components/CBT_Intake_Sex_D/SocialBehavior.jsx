@@ -117,6 +117,7 @@ import UserDetailsModal from "../Common/UserDetailsModal";
 import PatientViewHeader from "../Common/PatientViewHeader";
 import TableExportButtons from "../Common/TableExportButtons";
 import { filterPendingTopTableRows } from "../../utils/tableFilterHelper";
+import { confirmAndSoftDelete, filterSoftDeletedRows, getCompletedRowKey } from "../../utils/softDeleteHelper";
 import { SaveDraftButton, DraftNoticeBanner } from "../Common/SaveDraftButton";
 import { loadDraft, clearDraft, safeDate } from "../../utils/formDraftManager";
 import ModalActionButtons from "../Common/ModalActionButtons";
@@ -460,6 +461,23 @@ function SocialBehavior() {
             onClick={() => handleSocialBehaviorEdit(row.isb_id)}
             title={getTranslation("Edit/संपादन करना", lang)}
           />
+            <TableActionButton
+              type="delete"
+              onClick={() =>
+                confirmAndSoftDelete({
+                  moduleKey: "social_behavior",
+                  branchId: selectedBranch,
+                  row,
+                  deleteUrl: `https://gks-yjdc.onrender.com/api/intake-social-behavior/delete-assessment/${row.isb_id}?branch_id=${selectedBranch}`,
+                  lang,
+                  onDeleted: (key) => {
+                    setfdaData((prev) => prev.filter((r) => getCompletedRowKey(r) !== key));
+                    setFilteredDataone((prev) => prev.filter((r) => getCompletedRowKey(r) !== key));
+                  },
+                })
+              }
+              title={getTranslation("Delete / हटाएँ", lang)}
+            />
         </ActionButtonsGroup>
       ),
     },
@@ -1081,6 +1099,81 @@ const SubmitSocialReadmissionFormHandler = async (e) => {
     //Print viewable form data handler
     const handlePrint = () => printElementAsPdf(pdfRef.current);
 
+  const SB_SOCIAL_BEHAVIOR_OPTIONS = [
+    { value: "Social", label: "Social / सामाजिक" },
+    { value: "Anti Social", label: "Anti Social / असामाजिक" },
+  ];
+
+  const SB_FREE_TIME_OPTIONS = [
+    { value: "Alone", label: "Alone / अकेले" },
+    { value: "With Family", label: "With Family / परिवार के साथ" },
+    { value: "In addict Community", label: "In addict Community / नशेड़ी समुदाय में" },
+    { value: "With Friends", label: "With Friends / दोस्तों के साथ" },
+  ];
+
+  const MERGED_FRIENDS_LABEL =
+    "How many Friends have? Their Social Status? How much of them are substance dependent ? / कितने दोस्त हैं? उनकी सामाजिक स्थिति क्या है? उनमें से कितने मादक पदार्थों पर निर्भर हैं?";
+
+  const parseSBDropdownWithOthers = (rawVal, options) => {
+    const str = String(rawVal || "");
+    const trimmed = str.trim();
+    if (!trimmed) return { selectVal: "", otherText: "" };
+    if (options.some((o) => o.value === trimmed)) {
+      return { selectVal: trimmed, otherText: "" };
+    }
+    if (/^Other(s)?\s*:/i.test(str)) {
+      return { selectVal: "Others", otherText: str.replace(/^Other(s)?\s*:\s?/i, "") };
+    }
+    if (/^Other(s)?$/i.test(trimmed)) {
+      return { selectVal: "Others", otherText: "" };
+    }
+    return { selectVal: "Others", otherText: str };
+  };
+
+  const formatSBDropdownWithOthers = (selectVal, otherText) => {
+    if (selectVal !== "Others") return selectVal || "";
+    const raw = String(otherText || "");
+    return raw ? `Others: ${raw}` : "Others";
+  };
+
+  const renderSBDropdownWithOthers = (name, currentVal, options, descPlaceholder, onChangeVal) => {
+    const { selectVal, otherText } = parseSBDropdownWithOthers(currentVal, options);
+    return (
+      <>
+        <select
+          className="form-control"
+          name={name}
+          value={selectVal}
+          onChange={(e) => {
+            const nextSel = e.target.value;
+            onChangeVal(formatSBDropdownWithOthers(nextSel, nextSel === "Others" ? otherText : ""));
+          }}
+        >
+          <option value="">{getTranslation("Select / चुनें", lang)}</option>
+          {options.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {getTranslation(opt.label, lang)}
+            </option>
+          ))}
+          <option value="Others">{getTranslation("Others / अन्य", lang)}</option>
+        </select>
+        {selectVal === "Others" && (
+          <div className="mt-2">
+            <VoiceTextarea
+              label={getTranslation("Description / विवरण", lang)}
+              className="form-control"
+              rows="2"
+              name={`${name}_others`}
+              placeholder={getTranslation(descPlaceholder, lang)}
+              value={otherText}
+              onChange={(e) => onChangeVal(formatSBDropdownWithOthers("Others", e.target.value))}
+            />
+          </div>
+        )}
+      </>
+    );
+  };
+
   return (
     <Fragment>
       {/* register user data into data table format start */}
@@ -1115,7 +1208,7 @@ const SubmitSocialReadmissionFormHandler = async (e) => {
                     </div>
                     <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                       <TableExportButtons
-                        data={filterPendingTopTableRows(filteredData, getfdaData)}
+                        data={filterPendingTopTableRows(filteredData, filterSoftDeletedRows(getfdaData, "social_behavior", selectedBranch))}
                         columns={tableColumns}
                         filename="Social_Behavior_Registration_List"
                         title={getTranslation("Social Behavior Registration List / सामाजिक व्यवहार पंजीकरण सूची", lang)}
@@ -1128,7 +1221,7 @@ const SubmitSocialReadmissionFormHandler = async (e) => {
                     </div>
                   ) : (
                     <DataTable
-                      data={filterPendingTopTableRows(filteredData, getfdaData)}
+                      data={filterPendingTopTableRows(filteredData, filterSoftDeletedRows(getfdaData, "social_behavior", selectedBranch))}
                       columns={tableColumns}
                       striped
                       center
@@ -1186,7 +1279,7 @@ const SubmitSocialReadmissionFormHandler = async (e) => {
                     </div>
                     <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                       <TableExportButtons
-                        data={filteredDataone}
+                        data={filterSoftDeletedRows(filteredDataone, "social_behavior", selectedBranch)}
                         columns={tableColumnsFDAList}
                         filename="All_Social_Behavior_Patient_List"
                         title={getTranslation("All Social Behavior Patient Data List / सभी सामाजिक व्यवहार रोगी डेटा सूची", lang)}
@@ -1199,7 +1292,7 @@ const SubmitSocialReadmissionFormHandler = async (e) => {
                     </div>
                   ) : (
                     <DataTable
-                      data={filteredDataone}
+                      data={filterSoftDeletedRows(filteredDataone, "social_behavior", selectedBranch)}
                       columns={tableColumnsFDAList}
                       striped
                       center
@@ -1295,24 +1388,13 @@ const SubmitSocialReadmissionFormHandler = async (e) => {
     onChange={handleChange}
 /> */}
 
-<select
-  className="form-control"
-  name="social_behavior"
-  value={formData.social_behavior || ""}
-  onChange={handleChange}
->
-  <option value="">
-    {getTranslation("Select / चुनें", lang)}
-  </option>
-
-  <option value="Social">
-    {getTranslation("Social / सामाजिक", lang)}
-  </option>
-
-  <option value="Anti Social">
-    {getTranslation("Anti Social / असामाजिक", lang)}
-  </option>
-</select>
+{renderSBDropdownWithOthers(
+  "social_behavior",
+  formData.social_behavior,
+  SB_SOCIAL_BEHAVIOR_OPTIONS,
+  "Describe social behavior... / सामाजिक व्यवहार का विवरण लिखें...",
+  (val) => setFormData((prev) => ({ ...prev, social_behavior: val }))
+)}
 
 
               </FormGroup>
@@ -1338,32 +1420,13 @@ const SubmitSocialReadmissionFormHandler = async (e) => {
   onChange={handleChange}
 /> */}
 
-<select
-  className="form-control"
-  name="with_whom_spend_time"
-  value={formData.with_whom_spend_time || ""}
-  onChange={handleChange}
->
-  <option value="">
-    {getTranslation("Select / चुनें", lang)}
-  </option>
-
-  <option value="Alone">
-    {getTranslation("Alone / अकेले", lang)}
-  </option>
-
-  <option value="With Family">
-    {getTranslation("With Family / परिवार के साथ", lang)}
-  </option>
-
-  <option value="In addict Community">
-    {getTranslation("In addict Community / नशेड़ी समुदाय में", lang)}
-  </option>
-
-  <option value="With Friends">
-    {getTranslation("With Friends / दोस्तों के साथ", lang)}
-  </option>
-</select>
+{renderSBDropdownWithOthers(
+  "with_whom_spend_time",
+  formData.with_whom_spend_time,
+  SB_FREE_TIME_OPTIONS,
+  "Describe with whom free time is spent... / खाली समय किसके साथ बिताते हैं लिखें...",
+  (val) => setFormData((prev) => ({ ...prev, with_whom_spend_time: val }))
+)}
 
 
               </FormGroup>
@@ -1371,68 +1434,12 @@ const SubmitSocialReadmissionFormHandler = async (e) => {
 
             <div className="col-md-12">
               <FormGroup className="mb-0">
-                <Label>{getTranslation(howManyFriends,lang)}</Label>
-                {/* <Input
-                  type="textarea"
-                  className="form-control"
-                  rows="3"
-                  name="how_many_friends" // ✅ corrected
-                  value={formData.how_many_friends || ""}
-                  onChange={handleChange}
-                /> */}
-
+                <Label>{getTranslation(MERGED_FRIENDS_LABEL, lang)}</Label>
 <VoiceTextarea
    className="form-control"
    rows="3"
-   name="how_many_friends" // ✅ corrected
+   name="how_many_friends"
    value={formData.how_many_friends || ""}
-   onChange={handleChange}
-/>
-
-              </FormGroup>
-            </div>
-
-            <div className="col-md-12">
-              <FormGroup className="mb-0">
-                <Label>{getTranslation(friendSocialStatus,lang)}</Label>
-                {/* <Input
-                  type="textarea"
-                  className="form-control"
-                  rows="3"
-                  name="their_social_status" // ✅ corrected
-                  value={formData.their_social_status || ""}
-                  onChange={handleChange}
-                /> */}
-
-
-<VoiceTextarea
-  className="form-control"
-  rows="3"
-  name="their_social_status" // ✅ corrected
-  value={formData.their_social_status || ""}
-  onChange={handleChange}
-/>
-
-              </FormGroup>
-            </div>
-
-            <div className="col-md-12">
-              <FormGroup className="mb-0">
-                <Label>{getTranslation(howMuchDependent,lang)}</Label>
-                {/* <Input
-                  type="textarea"
-                  className="form-control"
-                  rows="3"
-                  name="substance_dependent_friends_count" // ✅ corrected
-                  value={formData.substance_dependent_friends_count || ""}
-                  onChange={handleChange}
-                /> */}
-
-<VoiceTextarea
-   className="form-control"
-   rows="3"
-   name="substance_dependent_friends_count" // ✅ corrected
-   value={formData.substance_dependent_friends_count || ""}
    onChange={handleChange}
 />
 
@@ -1678,29 +1685,13 @@ const SubmitSocialReadmissionFormHandler = async (e) => {
       }
 /> */}
 
-<select
-  className="form-control"
-  name="social_behavior"
-  value={socialBehaviorEditData?.social_behavior || ""}
-  onChange={(e) =>
-    setSocialBehaviorEditData((prev) => ({
-      ...prev,
-      social_behavior: e.target.value,
-    }))
-  }
->
-  <option value="">
-    {getTranslation("Select / चुनें", lang)}
-  </option>
-
-  <option value="Social">
-    {getTranslation("Social / सामाजिक", lang)}
-  </option>
-
-  <option value="Anti Social">
-    {getTranslation("Anti Social / असामाजिक", lang)}
-  </option>
-</select>
+{renderSBDropdownWithOthers(
+  "social_behavior",
+  socialBehaviorEditData?.social_behavior,
+  SB_SOCIAL_BEHAVIOR_OPTIONS,
+  "Describe social behavior... / सामाजिक व्यवहार का विवरण लिखें...",
+  (val) => setSocialBehaviorEditData((prev) => ({ ...prev, social_behavior: val }))
+)}
 
 
         </FormGroup>
@@ -1735,44 +1726,21 @@ const SubmitSocialReadmissionFormHandler = async (e) => {
      }
 /> */}
 
-<select
-  className="form-control"
-  name="with_whom_spend_time"
-  value={socialBehaviorEditData?.with_whom_spend_time || ""}
-  onChange={(e) =>
-    setSocialBehaviorEditData((prev) => ({
-      ...prev,
-      with_whom_spend_time: e.target.value,
-    }))
-  }
->
-  <option value="">{getTranslation("Select / चुनें", lang)}</option>
-  <option value="Alone">{getTranslation("Alone / अकेले", lang)}</option>
-  <option value="With Family">{getTranslation("With Family / परिवार के साथ", lang)}</option>
-  <option value="In addict Community">{getTranslation("In addict Community / नशेड़ी समुदाय में", lang)}</option>
-  <option value="With Friends">{getTranslation("With Friends / दोस्तों के साथ", lang)}</option>
-</select>
+{renderSBDropdownWithOthers(
+  "with_whom_spend_time",
+  socialBehaviorEditData?.with_whom_spend_time,
+  SB_FREE_TIME_OPTIONS,
+  "Describe with whom free time is spent... / खाली समय किसके साथ बिताते हैं लिखें...",
+  (val) => setSocialBehaviorEditData((prev) => ({ ...prev, with_whom_spend_time: val }))
+)}
 
         </FormGroup>
       </div>
 
-      {/* How Many Friends */}
+      {/* How Many Friends + Social Status + Substance Dependent (Merged) */}
       <div className="col-md-12">
         <FormGroup className="mb-0">
-          <Label>{getTranslation(howManyFriends,lang)}</Label>
-          {/* <Input
-            type="textarea"
-            rows="3"
-            name="how_many_friends"
-            value={socialBehaviorEditData?.how_many_friends || ""}
-            onChange={(e) =>
-              setSocialBehaviorEditData((prev) => ({
-                ...prev,
-                how_many_friends: e.target.value,
-              }))
-            }
-          /> */}
-
+          <Label>{getTranslation(MERGED_FRIENDS_LABEL, lang)}</Label>
 <VoiceTextarea
      rows="3"
      name="how_many_friends"
@@ -1783,70 +1751,6 @@ const SubmitSocialReadmissionFormHandler = async (e) => {
          how_many_friends: e.target.value,
        }))
      }
-/>
-
-        </FormGroup>
-      </div>
-
-      {/* Friends’ Social Status */}
-      <div className="col-md-12">
-        <FormGroup className="mb-0">
-          <Label>{getTranslation(friendSocialStatus,lang)}</Label>
-          {/* <Input
-            type="textarea"
-            rows="3"
-            name="their_social_status"
-            value={socialBehaviorEditData?.their_social_status || ""}
-            onChange={(e) =>
-              setSocialBehaviorEditData((prev) => ({
-                ...prev,
-                their_social_status: e.target.value,
-              }))
-            }
-          /> */}
-
-<VoiceTextarea
-      rows="3"
-      name="their_social_status"
-      value={socialBehaviorEditData?.their_social_status || ""}
-      onChange={(e) =>
-        setSocialBehaviorEditData((prev) => ({
-          ...prev,
-          their_social_status: e.target.value,
-        }))
-      }
-/>
-
-        </FormGroup>
-      </div>
-
-      {/* Substance Dependent Friends Count */}
-      <div className="col-md-12">
-        <FormGroup className="mb-0">
-          <Label>{getTranslation(howMuchDependent,lang)}</Label>
-          {/* <Input
-            type="textarea"
-            rows="3"
-            name="substance_dependent_friends_count"
-            value={socialBehaviorEditData?.substance_dependent_friends_count || ""}
-            onChange={(e) =>
-              setSocialBehaviorEditData((prev) => ({
-                ...prev,
-                substance_dependent_friends_count: e.target.value,
-              }))
-            }
-          /> */}
-
-<VoiceTextarea
-      rows="3"
-      name="substance_dependent_friends_count"
-      value={socialBehaviorEditData?.substance_dependent_friends_count || ""}
-      onChange={(e) =>
-        setSocialBehaviorEditData((prev) => ({
-          ...prev,
-          substance_dependent_friends_count: e.target.value,
-        }))
-      }
 />
 
         </FormGroup>
@@ -1981,29 +1885,13 @@ const SubmitSocialReadmissionFormHandler = async (e) => {
         }))
       }
 /> */}
-<select
-  className="form-control"
-  name="social_behavior"
-  value={SBPrefillData?.social_behavior || ""}
-  onChange={(e) =>
-    setSBPrefillData((prev) => ({
-      ...prev,
-      social_behavior: e.target.value,
-    }))
-  }
->
-  <option value="">
-    {getTranslation("Select / चुनें", lang)}
-  </option>
-
-  <option value="Social">
-    {getTranslation("Social / सामाजिक", lang)}
-  </option>
-
-  <option value="Anti Social">
-    {getTranslation("Anti Social / असामाजिक", lang)}
-  </option>
-</select>
+{renderSBDropdownWithOthers(
+  "social_behavior",
+  SBPrefillData?.social_behavior,
+  SB_SOCIAL_BEHAVIOR_OPTIONS,
+  "Describe social behavior... / सामाजिक व्यवहार का विवरण लिखें...",
+  (val) => setSBPrefillData((prev) => ({ ...prev, social_behavior: val }))
+)}
 
 
         </FormGroup>
@@ -2037,45 +1925,22 @@ const SubmitSocialReadmissionFormHandler = async (e) => {
       }))
     }
 /> */}
-<select
-  className="form-control"
-  name="with_whom_spend_time"
-  value={SBPrefillData?.with_whom_spend_time || ""}
-  onChange={(e) =>
-    setSBPrefillData((prev) => ({
-      ...prev,
-      with_whom_spend_time: e.target.value,
-    }))
-  }
->
-  <option value="">{getTranslation("Select / चुनें", lang)}</option>
-  <option value="Alone">{getTranslation("Alone / अकेले", lang)}</option>
-  <option value="With Family">{getTranslation("With Family / परिवार के साथ", lang)}</option>
-  <option value="In addict Community">{getTranslation("In addict Community / नशेड़ी समुदाय में", lang)}</option>
-  <option value="With Friends">{getTranslation("With Friends / दोस्तों के साथ", lang)}</option>
-</select>
+{renderSBDropdownWithOthers(
+  "with_whom_spend_time",
+  SBPrefillData?.with_whom_spend_time,
+  SB_FREE_TIME_OPTIONS,
+  "Describe with whom free time is spent... / खाली समय किसके साथ बिताते हैं लिखें...",
+  (val) => setSBPrefillData((prev) => ({ ...prev, with_whom_spend_time: val }))
+)}
 
 
         </FormGroup>
       </div>
 
-      {/* How Many Friends */}
+      {/* How Many Friends + Social Status + Substance Dependent (Merged) */}
       <div className="col-md-12">
         <FormGroup className="mb-0">
-          <Label>{getTranslation(howManyFriends,lang)}</Label>
-          {/* <Input
-            type="textarea"
-            rows="3"
-            name="how_many_friends"
-            value={SBPrefillData?.how_many_friends || ""}
-            onChange={(e) =>
-              setSBPrefillData((prev) => ({
-                ...prev,
-                how_many_friends: e.target.value,
-              }))
-            }
-          /> */}
-
+          <Label>{getTranslation(MERGED_FRIENDS_LABEL, lang)}</Label>
 <VoiceTextarea
     rows="3"
     name="how_many_friends"
@@ -2084,70 +1949,6 @@ const SubmitSocialReadmissionFormHandler = async (e) => {
       setSBPrefillData((prev) => ({
         ...prev,
         how_many_friends: e.target.value,
-      }))
-    }
-/>
-
-        </FormGroup>
-      </div>
-
-      {/* Friends’ Social Status */}
-      <div className="col-md-12">
-        <FormGroup className="mb-0">
-          <Label>{getTranslation(friendSocialStatus,lang)}</Label>
-          {/* <Input
-            type="textarea"
-            rows="3"
-            name="their_social_status"
-            value={SBPrefillData?.their_social_status || ""}
-            onChange={(e) =>
-              setSBPrefillData((prev) => ({
-                ...prev,
-                their_social_status: e.target.value,
-              }))
-            }
-          /> */}
-
-<VoiceTextarea
-      rows="3"
-      name="their_social_status"
-      value={SBPrefillData?.their_social_status || ""}
-      onChange={(e) =>
-        setSBPrefillData((prev) => ({
-          ...prev,
-          their_social_status: e.target.value,
-        }))
-      }
-/>
-
-        </FormGroup>
-      </div>
-
-      {/* Substance Dependent Friends Count */}
-      <div className="col-md-12">
-        <FormGroup className="mb-0">
-          <Label>{getTranslation(howMuchDependent,lang)}</Label>
-          {/* <Input
-            type="textarea"
-            rows="3"
-            name="substance_dependent_friends_count"
-            value={SBPrefillData?.substance_dependent_friends_count || ""}
-            onChange={(e) =>
-              setSBPrefillData((prev) => ({
-                ...prev,
-                substance_dependent_friends_count: e.target.value,
-              }))
-            }
-          /> */}
-
-<VoiceTextarea
-    rows="3"
-    name="substance_dependent_friends_count"
-    value={SBPrefillData?.substance_dependent_friends_count || ""}
-    onChange={(e) =>
-      setSBPrefillData((prev) => ({
-        ...prev,
-        substance_dependent_friends_count: e.target.value,
       }))
     }
 />

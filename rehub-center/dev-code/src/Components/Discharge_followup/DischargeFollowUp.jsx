@@ -33,6 +33,7 @@ import { getTranslation } from "../../utils/translator";
 import UserDetailsModal from "../Common/UserDetailsModal";
 import TableExportButtons from "../Common/TableExportButtons";
 import { filterPendingTopTableRows } from "../../utils/tableFilterHelper";
+import { confirmAndSoftDelete, filterSoftDeletedRows, getCompletedRowKey } from "../../utils/softDeleteHelper";
 import PatientViewHeader from "../Common/PatientViewHeader";
 import ModalActionButtons from "../Common/ModalActionButtons";
 import {
@@ -1135,6 +1136,23 @@ function DischargeFollowUp() {
             onClick={() => openEditModal(row)}
             title={getTranslation("Edit Follow-Up / फॉलो-अप संपादित करें", lang)}
           />
+            <TableActionButton
+              type="delete"
+              onClick={() =>
+                confirmAndSoftDelete({
+                  moduleKey: "discharge_followup",
+                  branchId: selectedBranch,
+                  row,
+                  deleteUrl: `https://gks-yjdc.onrender.com/api/discharge-followup/delete-assessment/${row.discharge_id || row.discharge_followup_id || row.id}?branch_id=${selectedBranch}`,
+                  lang,
+                  onDeleted: (key) => {
+                    setDischargeRecords((prev) => prev.filter((r) => getCompletedRowKey(r) !== key));
+                    setFilteredDischargeRecords((prev) => prev.filter((r) => getCompletedRowKey(r) !== key));
+                  },
+                })
+              }
+              title={getTranslation("Delete / हटाएँ", lang)}
+            />
         </ActionButtonsGroup>
       ),
     },
@@ -1181,7 +1199,7 @@ function DischargeFollowUp() {
                     </div>
                     <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                       <TableExportButtons
-                        data={filterPendingTopTableRows(filteredPatients, dischargeRecords)}
+                        data={filterPendingTopTableRows(filteredPatients, filterSoftDeletedRows(dischargeRecords, "discharge_followup", selectedBranch))}
                         columns={tablePatientColumns}
                         filename="Active_Admitted_Patients_Pending_Discharge"
                         title={getTranslation(
@@ -1202,7 +1220,7 @@ function DischargeFollowUp() {
                     </div>
                   ) : (
                     <DataTable
-                      data={filterPendingTopTableRows(filteredPatients, dischargeRecords)}
+                      data={filterPendingTopTableRows(filteredPatients, filterSoftDeletedRows(dischargeRecords, "discharge_followup", selectedBranch))}
                       columns={tablePatientColumns}
                       striped
                       center
@@ -1284,7 +1302,7 @@ function DischargeFollowUp() {
                     </div>
                     <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                       <TableExportButtons
-                        data={filteredDischargeRecords}
+                        data={filterSoftDeletedRows(filteredDischargeRecords, "discharge_followup", selectedBranch)}
                         columns={tableRecordsColumns}
                         filename="Discharge_Follow_Up_Records"
                         title={getTranslation(
@@ -1305,7 +1323,7 @@ function DischargeFollowUp() {
                     </div>
                   ) : (
                     <DataTable
-                      data={filteredDischargeRecords}
+                      data={filterSoftDeletedRows(filteredDischargeRecords, "discharge_followup", selectedBranch)}
                       columns={tableRecordsColumns}
                       striped
                       center

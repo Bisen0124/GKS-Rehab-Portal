@@ -116,6 +116,7 @@ import UserDetailsModal from "../Common/UserDetailsModal";
 import PatientViewHeader from "../Common/PatientViewHeader";
 import TableExportButtons from "../Common/TableExportButtons";
 import { filterPendingTopTableRows } from "../../utils/tableFilterHelper";
+import { confirmAndSoftDelete, filterSoftDeletedRows, getCompletedRowKey } from "../../utils/softDeleteHelper";
 import { SaveDraftButton, DraftNoticeBanner } from "../Common/SaveDraftButton";
 import { loadDraft, clearDraft, safeDate } from "../../utils/formDraftManager";
 import ModalActionButtons from "../Common/ModalActionButtons";
@@ -481,6 +482,23 @@ function RelationshipFamily() {
             onClick={() => handleIRFIndividualEdit(row.irf_id)}
             title={getTranslation("Edit/संपादन करना", lang)}
           />
+            <TableActionButton
+              type="delete"
+              onClick={() =>
+                confirmAndSoftDelete({
+                  moduleKey: "irf",
+                  branchId: selectedBranch,
+                  row,
+                  deleteUrl: `https://gks-yjdc.onrender.com/api/irf/delete-assessment/${row.irf_id}?branch_id=${selectedBranch}`,
+                  lang,
+                  onDeleted: (key) => {
+                    setfdaData((prev) => prev.filter((r) => getCompletedRowKey(r) !== key));
+                    setFilteredDataone((prev) => prev.filter((r) => getCompletedRowKey(r) !== key));
+                  },
+                })
+              }
+              title={getTranslation("Delete / हटाएँ", lang)}
+            />
         </ActionButtonsGroup>
       ),
     },
@@ -1466,7 +1484,7 @@ const SubmitIRFReadmissionFormHandler = async (e) => {
                     </div>
                     <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                       <TableExportButtons
-                        data={filterPendingTopTableRows(filteredData, getfdaData)}
+                        data={filterPendingTopTableRows(filteredData, filterSoftDeletedRows(getfdaData, "irf", selectedBranch))}
                         columns={tableColumns}
                         filename="Relationship_Family_Registration_List"
                         title={getTranslation("Relationship & Family Status Registration List / संबंध और पारिवारिक स्थिति पंजीकरण सूची", lang)}
@@ -1479,7 +1497,7 @@ const SubmitIRFReadmissionFormHandler = async (e) => {
                     </div>
                   ) : (
                     <DataTable
-                      data={filterPendingTopTableRows(filteredData, getfdaData)}
+                      data={filterPendingTopTableRows(filteredData, filterSoftDeletedRows(getfdaData, "irf", selectedBranch))}
                       columns={tableColumns}
                       striped
                       center
@@ -1537,7 +1555,7 @@ const SubmitIRFReadmissionFormHandler = async (e) => {
                     </div>
                     <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                       <TableExportButtons
-                        data={filteredDataone}
+                        data={filterSoftDeletedRows(filteredDataone, "irf", selectedBranch)}
                         columns={tableColumnsFDAList}
                         filename="All_Relationship_Family_Patient_List"
                         title={getTranslation("All Relationship & Family Status Patient Data List / सभी संबंध और पारिवारिक स्थिति रोगी डेटा सूची", lang)}
@@ -1550,7 +1568,7 @@ const SubmitIRFReadmissionFormHandler = async (e) => {
                     </div>
                   ) : (
                     <DataTable
-                      data={filteredDataone}
+                      data={filterSoftDeletedRows(filteredDataone, "irf", selectedBranch)}
                       columns={tableColumnsFDAList}
                       striped
                       center

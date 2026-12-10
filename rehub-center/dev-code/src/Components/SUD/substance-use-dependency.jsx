@@ -73,6 +73,7 @@ import ModalLoading from "../Common/ModalLoading";
 import PatientViewHeader from "../Common/PatientViewHeader";
 import TableExportButtons from "../Common/TableExportButtons";
 import { filterPendingTopTableRows } from "../../utils/tableFilterHelper";
+import { confirmAndSoftDelete, filterSoftDeletedRows, getCompletedRowKey } from "../../utils/softDeleteHelper";
 import { SaveDraftButton, DraftNoticeBanner } from "../Common/SaveDraftButton";
 import { loadDraft, clearDraft, safeDate } from "../../utils/formDraftManager";
 import ModalActionButtons from "../Common/ModalActionButtons";
@@ -402,6 +403,23 @@ function SUD() {
                         onClick={() => handleSUDEdit(row.sda_id)}
                         title={getTranslation("Edit/संपादन करना", lang)}
                     />
+            <TableActionButton
+              type="delete"
+              onClick={() =>
+                confirmAndSoftDelete({
+                  moduleKey: "sda",
+                  branchId: selectedBranch,
+                  row,
+                  deleteUrl: `https://gks-yjdc.onrender.com/api/sda/delete-assessment/${row.sda_id}?branch_id=${selectedBranch}`,
+                  lang,
+                  onDeleted: (key) => {
+                    setDataSecondTbl((prev) => prev.filter((r) => getCompletedRowKey(r) !== key));
+                    setFilteredSecondTblData((prev) => prev.filter((r) => getCompletedRowKey(r) !== key));
+                  },
+                })
+              }
+              title={getTranslation("Delete / हटाएँ", lang)}
+            />
                 </ActionButtonsGroup>
             ),
         },
@@ -1128,7 +1146,7 @@ function SUD() {
                                         </div>
                                         <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                                             <TableExportButtons
-                                                data={filterPendingTopTableRows(filteredData, dataSecondTbl)}
+                                                data={filterPendingTopTableRows(filteredData, filterSoftDeletedRows(dataSecondTbl, "sda", selectedBranch))}
                                                 columns={tableColumns}
                                                 filename="SUD_Registration_List"
                                                 title={getTranslation("Substance Use Dependency Registration List / पदार्थ उपयोग निर्भरता पंजीकरण सूची", lang)}
@@ -1141,7 +1159,7 @@ function SUD() {
                                         </div>
                                     ) : (
                                         <DataTable
-                                            data={filterPendingTopTableRows(filteredData, dataSecondTbl)}
+                                            data={filterPendingTopTableRows(filteredData, filterSoftDeletedRows(dataSecondTbl, "sda", selectedBranch))}
                                             columns={tableColumns}
                                             striped
                                             center
@@ -1203,7 +1221,7 @@ function SUD() {
                                         </div>
                                         <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                                             <TableExportButtons
-                                                data={filteredSecondTblData}
+                                                data={filterSoftDeletedRows(filteredSecondTblData, "sda", selectedBranch)}
                                                 columns={tableColumnsSecoundTbl}
                                                 filename="All_SUD_Patient_List"
                                                 title={getTranslation("All Substance Use Dependency Patient Data List / सभी पदार्थ उपयोग निर्भरता रोगी डेटा सूची", lang)}
@@ -1216,7 +1234,7 @@ function SUD() {
                                         </div>
                                     ) : (
                                         <DataTable
-                                            data={filteredSecondTblData}
+                                            data={filterSoftDeletedRows(filteredSecondTblData, "sda", selectedBranch)}
                                             columns={tableColumnsSecoundTbl}
                                             striped
                                             center

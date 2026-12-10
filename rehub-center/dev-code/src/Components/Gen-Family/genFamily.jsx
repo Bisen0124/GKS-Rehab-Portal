@@ -187,6 +187,7 @@ import { FullGksIdText } from "../Common/PatientViewHeader";
 import ModalLoading from "../Common/ModalLoading";
 import TableExportButtons from "../Common/TableExportButtons";
 import { filterPendingTopTableRows } from "../../utils/tableFilterHelper";
+import { confirmAndSoftDelete, filterSoftDeletedRows, getCompletedRowKey } from "../../utils/softDeleteHelper";
 import { SaveDraftButton, DraftNoticeBanner } from "../Common/SaveDraftButton";
 import { loadDraft, clearDraft, safeDate } from "../../utils/formDraftManager";
 import { printElementAsPdf, downloadElementAsPdf } from "../../utils/pdfPrintHelper";
@@ -766,6 +767,23 @@ function GenFamily() {
                 onClick={() => handleGenFamilyData(row.user_id)}
                 title={getTranslation("Edit/संपादन करना", lang)}
               />
+            <TableActionButton
+              type="delete"
+              onClick={() =>
+                confirmAndSoftDelete({
+                  moduleKey: "gen_family",
+                  branchId: selectedBranch,
+                  row,
+                  deleteUrl: `https://gks-yjdc.onrender.com/api/gen-family/delete-gen-family/${row.gen_fam_id || row.user_id}?branch_id=${selectedBranch}`,
+                  lang,
+                  onDeleted: (key) => {
+                    setgenfamData((prev) => prev.filter((r) => getCompletedRowKey(r) !== key));
+                    setgenFilterData((prev) => prev.filter((r) => getCompletedRowKey(r) !== key));
+                  },
+                })
+              }
+              title={getTranslation("Delete / हटाएँ", lang)}
+            />
             </>
           )}
         </ActionButtonsGroup>
@@ -6764,7 +6782,7 @@ console.log(latestGenFamilyData.substance_use_dependency)
                     </div>
                     <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                       <TableExportButtons
-                        data={filterPendingTopTableRows(filteredData, getgenfamData)}
+                        data={filterPendingTopTableRows(filteredData, filterSoftDeletedRows(getgenfamData, "gen_family", selectedBranch))}
                         columns={tableColumns}
                         filename="General_Family_Registration_List"
                         title={getTranslation("General Family Form Registration List / सामान्य परिवार प्रपत्र पंजीकरण सूची", lang)}
@@ -6777,7 +6795,7 @@ console.log(latestGenFamilyData.substance_use_dependency)
                     </div>
                   ) : (
                     <DataTable
-                      data={filterPendingTopTableRows(filteredData, getgenfamData)}
+                      data={filterPendingTopTableRows(filteredData, filterSoftDeletedRows(getgenfamData, "gen_family", selectedBranch))}
                       columns={tableColumns}
                       striped
                       center
@@ -6836,7 +6854,7 @@ console.log(latestGenFamilyData.substance_use_dependency)
                     </div>
                     <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                       <TableExportButtons
-                        data={genFilterData}
+                        data={filterSoftDeletedRows(genFilterData, "gen_family", selectedBranch)}
                         columns={tableGenFamilyListColumns}
                         filename="All_General_Family_Data_List"
                         title={getTranslation("All General Family Data List / सभी सामान्य पारिवारिक डेटा सूची", lang)}
@@ -6849,7 +6867,7 @@ console.log(latestGenFamilyData.substance_use_dependency)
                     </div>
                   ) : (
                     <DataTable
-                      data={genFilterData}
+                      data={filterSoftDeletedRows(genFilterData, "gen_family", selectedBranch)}
                       columns={tableGenFamilyListColumns}
                       striped
                       center

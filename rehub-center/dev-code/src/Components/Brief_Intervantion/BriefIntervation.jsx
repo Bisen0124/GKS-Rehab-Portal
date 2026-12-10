@@ -34,6 +34,7 @@ import { getTranslation } from "../../utils/translator";
 import UserDetailsModal from "../Common/UserDetailsModal";
 import TableExportButtons from "../Common/TableExportButtons";
 import { filterPendingTopTableRows } from "../../utils/tableFilterHelper";
+import { confirmAndSoftDelete, filterSoftDeletedRows, getCompletedRowKey } from "../../utils/softDeleteHelper";
 import PatientViewHeader from "../Common/PatientViewHeader";
 import { SaveDraftButton, DraftNoticeBanner } from "../Common/SaveDraftButton";
 import { loadDraft, clearDraft } from "../../utils/formDraftManager";
@@ -668,6 +669,23 @@ function BriefIntervation() {
             onClick={() => editBIHandler(row)}
             title={getTranslation("Edit / संपादन", lang)}
           />
+            <TableActionButton
+              type="delete"
+              onClick={() =>
+                confirmAndSoftDelete({
+                  moduleKey: "brief_intervention",
+                  branchId: branchId,
+                  row,
+                  deleteUrl: `https://gks-yjdc.onrender.com/api/brief-intervention/delete-assessment/${row.brief_intervention_id || row.bi_id || row.id}?branch_id=${branchId}`,
+                  lang,
+                  onDeleted: (key) => {
+                    setBiEntries((prev) => prev.filter((r) => getCompletedRowKey(r) !== key));
+                    setFilteredBiEntries((prev) => prev.filter((r) => getCompletedRowKey(r) !== key));
+                  },
+                })
+              }
+              title={getTranslation("Delete / हटाएँ", lang)}
+            />
         </ActionButtonsGroup>
       ),
     },
@@ -708,7 +726,7 @@ function BriefIntervation() {
                     </div>
                     <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                       <TableExportButtons
-                        data={filterPendingTopTableRows(filteredPatients, biEntries)}
+                        data={filterPendingTopTableRows(filteredPatients, filterSoftDeletedRows(biEntries, "brief_intervention", branchId))}
                         columns={tablePatientColumns}
                         filename="BI_Registered_Patients_List"
                         title={getTranslation("Registered Patients for Brief Intervention", lang)}
@@ -722,7 +740,7 @@ function BriefIntervation() {
                     </div>
                   ) : (
                     <DataTable
-                      data={filterPendingTopTableRows(filteredPatients, biEntries)}
+                      data={filterPendingTopTableRows(filteredPatients, filterSoftDeletedRows(biEntries, "brief_intervention", branchId))}
                       columns={tablePatientColumns}
                       striped
                       center
@@ -763,7 +781,7 @@ function BriefIntervation() {
                     </div>
                     <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                       <TableExportButtons
-                        data={filteredBiEntries}
+                        data={filterSoftDeletedRows(filteredBiEntries, "brief_intervention", branchId)}
                         columns={tableBiColumns}
                         filename="All_Brief_Intervention_Records"
                         title={getTranslation("All Brief Intervention Records", lang)}
@@ -772,7 +790,7 @@ function BriefIntervation() {
                   </div>
 
                   <DataTable
-                    data={filteredBiEntries}
+                    data={filterSoftDeletedRows(filteredBiEntries, "brief_intervention", branchId)}
                     columns={tableBiColumns}
                     striped
                     center

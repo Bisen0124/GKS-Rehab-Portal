@@ -46,6 +46,7 @@ import UserDetailsModal from "../Common/UserDetailsModal";
 import PatientViewHeader from "../Common/PatientViewHeader";
 import TableExportButtons from "../Common/TableExportButtons";
 import { filterPendingTopTableRows } from "../../utils/tableFilterHelper";
+import { confirmAndSoftDelete, filterSoftDeletedRows, getCompletedRowKey } from "../../utils/softDeleteHelper";
 import { SaveDraftButton, DraftNoticeBanner } from "../Common/SaveDraftButton";
 import { loadDraft, clearDraft, safeDate } from "../../utils/formDraftManager";
 import ModalActionButtons from "../Common/ModalActionButtons";
@@ -97,51 +98,42 @@ const silentBehaviorOptions = [
 ];
 
 const questions = [
-  {
-    en: "Do ever use Substance alone?/क्या अकेले मादक पदार्थ उपयोग करते हैं?",
-    // hi: "क्या अकेले मादक पदार्थ उपयोग करते हैं?",
-  },
-  {
-    en: "Moody personality?/मिज़ाजी स्वभाव?",
-    // hi: "मिज़ाजी स्वभाव?",
-  },
-  {
-    en: "Always worried?/हमेशा चिंतित रहते हैं?",
-    // hi: "हमेशा चिंतित रहते हैं?",
-  },
-  {
-    en: "Always Sad?/हमेशा उदास रहते हैं?",
-    // hi: "हमेशा उदास रहते हैं?",
-  },
-  {
-    en: "Lack of confidence?/आत्मविश्वास की कमी?",
-    // hi: "आत्मविश्वास की कमी?",
-  },
-  {
-    en: "Stubborn nature?/हठी स्वभाव?",
-    // hi: "हठी स्वभाव?",
-  },
-  {
-    en: "Instant and too much aggressive?/तुरंत और अधिक आक्रामक?",
-    // hi: "तुरंत और अधिक आक्रामक?",
-  },
-  {
-    en: "Uses Slang language? (Bad words)/गाली गलौज करता है?",
-    // hi: "गाली गलौज करता है?",
-  },
-  {
-    en: "Disrespects parents?/माता-पिता का अनादर करता है?",
-    // hi: "माता-पिता का अनादर करता है?",
-  },
-  {
-    en: "Vandalizes the house?/घर का नुकसान करता है?",
-    // hi: "घर का नुकसान करता है?",
-  },
-  {
-    en: "Does fight at home? (with mother, wife, children, brother, sister)/घर पर झगड़ा करता है? (माता, पत्नी, बच्चे, भाई, बहन के साथ)",
-    // hi: "घर पर झगड़ा करता है? (माता, पत्नी, बच्चे, भाई, बहन के साथ)",
-  },
-  // Add more if needed
+  { en: "Do ever use Substance alone? / क्या अकेले मादक पदार्थ उपयोग करते हैं?" },
+  { en: "Moody personality? / मूडी व्यक्तित्व?" },
+  { en: "Always worried? / हमेशा चिंतित रहते हैं?" },
+  { en: "Always Sad? / हमेशा उदास रहते हैं?" },
+  { en: "Lack of confidence? / आत्मविश्वास की कमी?" },
+  { en: "Stubborn nature? / जिद्दी स्वभाव?" },
+  { en: "Instant and too much aggressive? / तत्काल और बहुत अधिक आक्रामक?" },
+  { en: "Uses Slang language? (Bad words) / अपशब्दों का प्रयोग करता है? (बुरे शब्द)" },
+  { en: "Disrespects parents? (does not agree to anything) / माता-पिता का अनादर करता है?" },
+  { en: "Vandalizes the house? / घर में तोड़फोड़ करते हैं?" },
+  { en: "Does fight at home? (with mother, father, wife, children, brother, sister) / क्या घर पर झगड़ते हैं? (मातापिता, पत्नीबच्चों, भाईबहन के साथ)" },
+  { en: "Tells lies? / क्या झूठ बोलते हैं ?" },
+  { en: "Is it too expensive? (not value money) / क्या बहुत खर्चीले हैं? (पैसे की कीमत नहीं)" },
+  { en: "Steals Theft? / क्या चोरी की है?" },
+  { en: "Borrows? / क्या उधार लिया है?" },
+  { en: "Do gambles/speculate? / क्या जुआ खेलते हैं / सट्टा खेलते हैं?" },
+  { en: "Did you Bluff the people? / क्या लोगों को झांसा (ब्लफ) दिया?" },
+  { en: "Admit mistakes? / क्या अपनी गलती स्वीकार करते हैं?" },
+  { en: "There is no sense of responsibility? / क्या जिम्मेदारी का कोई अहसास नहीं है?" },
+  { en: "Do Compassion and sympathy for anyone? / किसी के प्रति दया और सहानुभूति है?" },
+  { en: "Are lazy/slacker/careless? / क्या आप आलसी/सुस्त/लापरवाह हैं?" },
+  { en: "Do negative thoughts about others? / क्या दूसरों के बारे में नकारात्मक विचार रखते हैं?" },
+  { en: "Is of criminal nature? / क्या आपराधिक प्रवृत्ति के हैं?" },
+  { en: "Substance affected sexual relation? / मादक पदार्थ से आपके यौन संबंधों पर असर पड़ा है?" },
+  { en: "Can you get nervous & anxiety without getting Substance ? / क्या आपको बिना मादक पदार्थ लेने घबराहट, चिड़चिड़ाहट और चिंता होती हैं?" },
+  { en: "Do you feel that you better concentrate on work after using substance? / क्या आपको लगता है कि पदार्थ लेने के बाद आप काम पर बेहतर ध्यान केंद्रित करते हैं?" },
+  { en: "Do you believe that you better feel feelings after using substance? / क्या आप मानते हैं कि मादक पदार्थ लेने के बाद आप बेहतर भावनाओं को महसूस करते हैं?" },
+  { en: "Do you put the purchase of Substance ahead of your financial Responsibility? / क्या आप मादक पदार्थ की खरीद को अपनी वित्तीय जिम्मेदारियों से आगे रखते हैं?" },
+  { en: "Have you ever felt defensive, guilty, or ashamed about your substance abuse? / क्या आपने कभी अपने मादक पदार्थ उपयोग के बारे में रक्षात्मक, दोषी या शर्म महसूस की है?" },
+  { en: "Do you avoid type of people or places? who dislike your Substance addiction. / क्या ऐसे लोगों या स्थानों से बचते हैं जो आपकी मादक पदार्थ लत को नापसंद करते हैं?" },
+  { en: "Do Substance abuse making life sad? / क्या मादक पदार्थों के सेवन से जीवन उदास हो रहा है?" },
+  { en: "Did Substance abuse problems in sleeping and eating? / क्या मादक पदार्थ के सेवन से सोने और खाने में समस्या होती है?" },
+  { en: "Did tried to stop or control using Substance abuse? / क्या मादक पदार्थ उपयोग को रोकने या नियंत्रित करने का प्रयास किया?" },
+  { en: "Knowing bad result did you abuse Substance ? / क्या बुरे परिणाम जानते हुए भी आपने मादक पदार्थ का प्रयोग किया?" },
+  { en: "Ever talked about or tried suicide? / क्या कभी आत्महत्या की बात की या कोशिश की?" },
+  { en: "Do ever think that you're Substance dependent? / क्या आपको कभी लगता है कि आप मादक पदार्थ पर निर्भर हैं?" },
 ];
 
 
@@ -401,11 +393,26 @@ function PatientBehavior() {
           updated_at: item.updated_at || null,
         }));
   
-        console.log("Formatted IPB Patients:", formattedPatients);
+        // Deduplicate by admission (entry_id) or ipb_id so accidental duplicate rows don't repeat in Completed table
+        const seenKeys = new Map();
+        formattedPatients.forEach((rec) => {
+          const dedupKey = rec.entry_id
+            ? `entry_${rec.entry_id}`
+            : rec.user_id
+            ? `user_${rec.user_id}_${rec.visit_no || 1}`
+            : `ipb_${rec.ipb_id}`;
+          const existing = seenKeys.get(dedupKey);
+          if (!existing || Number(rec.ipb_id || 0) > Number(existing.ipb_id || 0)) {
+            seenKeys.set(dedupKey, rec);
+          }
+        });
+        const uniquePatients = Array.from(seenKeys.values());
+
+        console.log("Formatted IPB Patients:", uniquePatients);
   
         setTimeout(() => {
-          setfdaData(formattedPatients);
-          setFilteredDataone(formattedPatients);
+          setfdaData(uniquePatients);
+          setFilteredDataone(uniquePatients);
           setstillLoading(false);
         }, 500);
       })
@@ -476,6 +483,23 @@ function PatientBehavior() {
             onClick={() => handlePBIndividualEdit(row.ipb_id)}
             title={getTranslation("Edit/संपादन करना", lang)}
           />
+            <TableActionButton
+              type="delete"
+              onClick={() =>
+                confirmAndSoftDelete({
+                  moduleKey: "patient_behavior",
+                  branchId: selectedBranch,
+                  row,
+                  deleteUrl: `https://gks-yjdc.onrender.com/api/intake-patient-behavior/delete-assessment/${row.ipb_id}?branch_id=${selectedBranch}`,
+                  lang,
+                  onDeleted: (key) => {
+                    setfdaData((prev) => prev.filter((r) => getCompletedRowKey(r) !== key));
+                    setFilteredDataone((prev) => prev.filter((r) => getCompletedRowKey(r) !== key));
+                  },
+                })
+              }
+              title={getTranslation("Delete / हटाएँ", lang)}
+            />
         </ActionButtonsGroup>
       ),
     },
@@ -605,6 +629,7 @@ const normalizeValue = (item) => {
 
 const handlePBFormSubmit = async (e) => {
   e.preventDefault();
+  if (isLoading) return;
 
   const compulsoryFieldDefinitions = [
     {
@@ -649,6 +674,7 @@ const handlePBFormSubmit = async (e) => {
     return;
   }
 
+  setIsLoading(true);
   console.log("Form Data:", formData);
 
   // 🛠️ Construct payload in correct format (matching API structure)
@@ -1516,7 +1542,7 @@ const handlePBReadmissionFormSubmit = async (e) => {
                     </div>
                     <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                       <TableExportButtons
-                        data={filterPendingTopTableRows(filteredData, getfdaData)}
+                        data={filterPendingTopTableRows(filteredData, filterSoftDeletedRows(getfdaData, "patient_behavior", selectedBranch))}
                         columns={tableColumns}
                         filename="Patient_Behavior_Registration_List"
                         title={getTranslation("Patient Behavior Registration List / रोगी व्यवहार पंजीकरण सूची", lang)}
@@ -1529,7 +1555,7 @@ const handlePBReadmissionFormSubmit = async (e) => {
                     </div>
                   ) : (
                     <DataTable
-                      data={filterPendingTopTableRows(filteredData, getfdaData)}
+                      data={filterPendingTopTableRows(filteredData, filterSoftDeletedRows(getfdaData, "patient_behavior", selectedBranch))}
                       columns={tableColumns}
                       striped
                       center
@@ -1587,7 +1613,7 @@ const handlePBReadmissionFormSubmit = async (e) => {
                     </div>
                     <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                       <TableExportButtons
-                        data={filteredDataone}
+                        data={filterSoftDeletedRows(filteredDataone, "patient_behavior", selectedBranch)}
                         columns={tableColumnsFDAList}
                         filename="All_Patient_Behavior_List"
                         title={getTranslation("All Patient Behavior Data List / सभी रोगी व्यवहार डेटा सूची", lang)}
@@ -1600,7 +1626,7 @@ const handlePBReadmissionFormSubmit = async (e) => {
                     </div>
                   ) : (
                     <DataTable
-                      data={filteredDataone}
+                      data={filterSoftDeletedRows(filteredDataone, "patient_behavior", selectedBranch)}
                       columns={tableColumnsFDAList}
                       striped
                       center

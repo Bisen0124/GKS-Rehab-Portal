@@ -67,6 +67,7 @@ import ModalLoading from "../Common/ModalLoading";
 import PatientViewHeader from "../Common/PatientViewHeader";
 import TableExportButtons from "../Common/TableExportButtons";
 import { filterPendingTopTableRows } from "../../utils/tableFilterHelper";
+import { confirmAndSoftDelete, filterSoftDeletedRows, getCompletedRowKey } from "../../utils/softDeleteHelper";
 import { SaveDraftButton, DraftNoticeBanner } from "../Common/SaveDraftButton";
 import { loadDraft, clearDraft, safeDate } from "../../utils/formDraftManager";
 import ModalActionButtons from "../Common/ModalActionButtons";
@@ -277,6 +278,23 @@ function FDA() {
             onClick={() => handleFDAindividualEdit(row.fda_id)}
             title={getTranslation("Edit/संपादन करना", lang)}
           />
+            <TableActionButton
+              type="delete"
+              onClick={() =>
+                confirmAndSoftDelete({
+                  moduleKey: "fda",
+                  branchId: selectedBranch,
+                  row,
+                  deleteUrl: `https://gks-yjdc.onrender.com/api/fda/delete-assessment/${row.fda_id}?branch_id=${selectedBranch}`,
+                  lang,
+                  onDeleted: (key) => {
+                    setfdaData((prev) => prev.filter((r) => getCompletedRowKey(r) !== key));
+                    setFilteredDataone((prev) => prev.filter((r) => getCompletedRowKey(r) !== key));
+                  },
+                })
+              }
+              title={getTranslation("Delete / हटाएँ", lang)}
+            />
         </ActionButtonsGroup>
       ),
     },
@@ -1302,7 +1320,7 @@ const [FDAReadmissionModal, setFDAReadmissionModal] = useState(false);
                     </div>
                     <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                       <TableExportButtons
-                        data={filterPendingTopTableRows(filteredData, getfdaData)}
+                        data={filterPendingTopTableRows(filteredData, filterSoftDeletedRows(getfdaData, "fda", selectedBranch))}
                         columns={tableColumns}
                         filename="FDA_Registration_List"
                         title={getTranslation("First Dependency Assessment Registration List / प्रथम निर्भरता मूल्यांकन पंजीकरण सूची", lang)}
@@ -1315,7 +1333,7 @@ const [FDAReadmissionModal, setFDAReadmissionModal] = useState(false);
                     </div>
                   ) : (
                     <DataTable
-                      data={filterPendingTopTableRows(filteredData, getfdaData)}
+                      data={filterPendingTopTableRows(filteredData, filterSoftDeletedRows(getfdaData, "fda", selectedBranch))}
                       columns={tableColumns}
                       striped
                       center
@@ -1378,7 +1396,7 @@ const [FDAReadmissionModal, setFDAReadmissionModal] = useState(false);
                     </div>
                     <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                       <TableExportButtons
-                        data={filteredDataone}
+                        data={filterSoftDeletedRows(filteredDataone, "fda", selectedBranch)}
                         columns={tableColumnsFDAList}
                         filename="All_FDA_Assessment_List"
                         title={getTranslation("All First Dependency Assessment Data List / सभी प्रथम निर्भरता मूल्यांकन डेटा सूची", lang)}
@@ -1391,7 +1409,7 @@ const [FDAReadmissionModal, setFDAReadmissionModal] = useState(false);
                     </div>
                   ) : (
                     <DataTable
-                      data={filteredDataone}
+                      data={filterSoftDeletedRows(filteredDataone, "fda", selectedBranch)}
                       columns={tableColumnsFDAList}
                       striped
                       center

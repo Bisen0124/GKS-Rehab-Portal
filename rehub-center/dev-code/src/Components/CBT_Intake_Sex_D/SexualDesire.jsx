@@ -116,6 +116,7 @@ import UserDetailsModal from "../Common/UserDetailsModal";
 import PatientViewHeader from "../Common/PatientViewHeader";
 import TableExportButtons from "../Common/TableExportButtons";
 import { filterPendingTopTableRows } from "../../utils/tableFilterHelper";
+import { confirmAndSoftDelete, filterSoftDeletedRows, getCompletedRowKey } from "../../utils/softDeleteHelper";
 import { SaveDraftButton, DraftNoticeBanner } from "../Common/SaveDraftButton";
 import { loadDraft, clearDraft, safeDate } from "../../utils/formDraftManager";
 import ModalActionButtons from "../Common/ModalActionButtons";
@@ -501,6 +502,23 @@ function SexualDesire() {
             onClick={() => handleEditSDIndividualData(row.sha_id)}
             title={getTranslation("Edit/संपादन करना", lang)}
           />
+            <TableActionButton
+              type="delete"
+              onClick={() =>
+                confirmAndSoftDelete({
+                  moduleKey: "sha",
+                  branchId: selectedBranch,
+                  row,
+                  deleteUrl: `https://gks-yjdc.onrender.com/api/sha/delete-assessment/${row.sha_id}?branch_id=${selectedBranch}`,
+                  lang,
+                  onDeleted: (key) => {
+                    setDataSecondTbl((prev) => prev.filter((r) => getCompletedRowKey(r) !== key));
+                    setFilteredSecondTblData((prev) => prev.filter((r) => getCompletedRowKey(r) !== key));
+                  },
+                })
+              }
+              title={getTranslation("Delete / हटाएँ", lang)}
+            />
         </ActionButtonsGroup>
       ),
     },
@@ -1122,7 +1140,7 @@ function SexualDesire() {
                     </div>
                     <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                       <TableExportButtons
-                        data={filterPendingTopTableRows(filteredData, dataSecondTbl)}
+                        data={filterPendingTopTableRows(filteredData, filterSoftDeletedRows(dataSecondTbl, "sha", selectedBranch))}
                         columns={tableColumns}
                         filename="Sexual_Desire_Registration_List"
                         title={getTranslation("Sexual History Registration List / यौन इतिहास पंजीकरण सूची", lang)}
@@ -1135,7 +1153,7 @@ function SexualDesire() {
                     </div>
                   ) : (
                     <DataTable
-                      data={filterPendingTopTableRows(filteredData, dataSecondTbl)}
+                      data={filterPendingTopTableRows(filteredData, filterSoftDeletedRows(dataSecondTbl, "sha", selectedBranch))}
                       columns={tableColumns}
                       striped
                       center
@@ -1198,7 +1216,7 @@ function SexualDesire() {
                     </div>
                     <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                       <TableExportButtons
-                        data={filteredSecondTblData}
+                        data={filterSoftDeletedRows(filteredSecondTblData, "sha", selectedBranch)}
                         columns={tableColumnsSecoundTbl}
                         filename="All_Sexual_History_Patient_List"
                         title={getTranslation("All Sexual History Patient Data List / सभी यौन इतिहास रोगी डेटा सूची", lang)}
@@ -1211,7 +1229,7 @@ function SexualDesire() {
                     </div>
                   ) : (
                     <DataTable
-                      data={filteredSecondTblData}
+                      data={filterSoftDeletedRows(filteredSecondTblData, "sha", selectedBranch)}
                       columns={tableColumnsSecoundTbl}
                       striped
                       center

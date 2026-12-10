@@ -37,6 +37,7 @@ import ModalLoading from "../Common/ModalLoading";
 import PatientViewHeader from "../Common/PatientViewHeader";
 import TableExportButtons from "../Common/TableExportButtons";
 import { filterPendingTopTableRows } from "../../utils/tableFilterHelper";
+import { confirmAndSoftDelete, filterSoftDeletedRows, getCompletedRowKey } from "../../utils/softDeleteHelper";
 import { SaveDraftButton, DraftNoticeBanner } from "../Common/SaveDraftButton";
 import { loadDraft, clearDraft, safeDate } from "../../utils/formDraftManager";
 import { printElementAsPdf, downloadElementAsPdf } from "../../utils/pdfPrintHelper";
@@ -779,6 +780,23 @@ const FirstExamination = () => {
             onClick={() => viewFEFormData(row.first_eval_id)}
             title={getTranslation("View/देखना", lang)}
           />
+            <TableActionButton
+              type="delete"
+              onClick={() =>
+                confirmAndSoftDelete({
+                  moduleKey: "fe",
+                  branchId: selectedBranch,
+                  row,
+                  deleteUrl: `https://gks-yjdc.onrender.com/api/fe/delete-assessment/${row.first_eval_id}?branch_id=${selectedBranch}`,
+                  lang,
+                  onDeleted: (key) => {
+                    setfdaData((prev) => prev.filter((r) => getCompletedRowKey(r) !== key));
+                    setFilteredDataone((prev) => prev.filter((r) => getCompletedRowKey(r) !== key));
+                  },
+                })
+              }
+              title={getTranslation("Delete / हटाएँ", lang)}
+            />
         </ActionButtonsGroup>
       ),
     },
@@ -1657,7 +1675,7 @@ const FirstExamination = () => {
                     </div>
                     <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                       <TableExportButtons
-                        data={filterPendingTopTableRows(filteredData, getfdaData)}
+                        data={filterPendingTopTableRows(filteredData, filterSoftDeletedRows(getfdaData, "fe", selectedBranch))}
                         columns={tableColumns}
                         filename="FE_Registration_List"
                         title={getTranslation("First Examination Registration List / प्रथम परीक्षा पंजीकरण सूची", lang)}
@@ -1673,7 +1691,7 @@ const FirstExamination = () => {
                     </div>
                   ) : (
                     <DataTable
-                      data={filterPendingTopTableRows(filteredData, getfdaData)}
+                      data={filterPendingTopTableRows(filteredData, filterSoftDeletedRows(getfdaData, "fe", selectedBranch))}
                       columns={tableColumns}
                       striped
                       center
@@ -1725,7 +1743,7 @@ const FirstExamination = () => {
                     </div>
                     <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                       <TableExportButtons
-                        data={filteredDataone}
+                        data={filterSoftDeletedRows(filteredDataone, "fe", selectedBranch)}
                         columns={tableColumnsFDAList}
                         filename="All_FE_Examination_List"
                         title={getTranslation("All First Examination Data List / सभी प्रथम परीक्षा डेटा सूची", lang)}
@@ -1733,7 +1751,7 @@ const FirstExamination = () => {
                     </div>
                   </div>
                   <DataTable
-                    data={filteredDataone}
+                    data={filterSoftDeletedRows(filteredDataone, "fe", selectedBranch)}
                     columns={tableColumnsFDAList}
                     striped
                     center

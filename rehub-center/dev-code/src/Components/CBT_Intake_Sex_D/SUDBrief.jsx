@@ -64,6 +64,7 @@ import UserDetailsModal from "../Common/UserDetailsModal";
 import PatientViewHeader from "../Common/PatientViewHeader";
 import TableExportButtons from "../Common/TableExportButtons";
 import { filterPendingTopTableRows } from "../../utils/tableFilterHelper";
+import { confirmAndSoftDelete, filterSoftDeletedRows, getCompletedRowKey } from "../../utils/softDeleteHelper";
 import { SaveDraftButton, DraftNoticeBanner } from "../Common/SaveDraftButton";
 import { loadDraft, clearDraft, safeDate } from "../../utils/formDraftManager";
 import ModalActionButtons from "../Common/ModalActionButtons";
@@ -410,6 +411,23 @@ function SUDBrief() {
             onClick={() => handleSUDBriefindividualEdit(row.intake_sud_id)}
             title={getTranslation("Edit/संपादन करना", lang)}
           />
+            <TableActionButton
+              type="delete"
+              onClick={() =>
+                confirmAndSoftDelete({
+                  moduleKey: "intake_sud",
+                  branchId: selectedBranch,
+                  row,
+                  deleteUrl: `https://gks-yjdc.onrender.com/api/intake-sud/delete-assessment/${row.intake_sud_id}?branch_id=${selectedBranch}`,
+                  lang,
+                  onDeleted: (key) => {
+                    setfdaData((prev) => prev.filter((r) => getCompletedRowKey(r) !== key));
+                    setFilteredDataone((prev) => prev.filter((r) => getCompletedRowKey(r) !== key));
+                  },
+                })
+              }
+              title={getTranslation("Delete / हटाएँ", lang)}
+            />
         </ActionButtonsGroup>
       ),
     },
@@ -1472,7 +1490,7 @@ const handleSUDBriefUpdate = async () => {
                     </div>
                     <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                       <TableExportButtons
-                        data={filterPendingTopTableRows(filteredData, getfdaData)}
+                        data={filterPendingTopTableRows(filteredData, filterSoftDeletedRows(getfdaData, "intake_sud", selectedBranch))}
                         columns={tableColumns}
                         filename="SUD_Brief_Registration_List"
                         title={getTranslation("SUD Brief Registration List / एसयूडी संक्षिप्त पंजीकरण सूची", lang)}
@@ -1485,7 +1503,7 @@ const handleSUDBriefUpdate = async () => {
                     </div>
                   ) : (
                     <DataTable
-                      data={filterPendingTopTableRows(filteredData, getfdaData)}
+                      data={filterPendingTopTableRows(filteredData, filterSoftDeletedRows(getfdaData, "intake_sud", selectedBranch))}
                       columns={tableColumns}
                       striped
                       center
@@ -1543,7 +1561,7 @@ const handleSUDBriefUpdate = async () => {
                     </div>
                     <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                       <TableExportButtons
-                        data={filteredDataone}
+                        data={filterSoftDeletedRows(filteredDataone, "intake_sud", selectedBranch)}
                         columns={tableColumnsFDAList}
                         filename="All_SUD_Brief_Patient_List"
                         title={getTranslation("All Substance Use Dependency Brief Patient Data List / सभी पदार्थ उपयोग निर्भरता संक्षिप्त रोगी डेटा सूची", lang)}
@@ -1556,7 +1574,7 @@ const handleSUDBriefUpdate = async () => {
                     </div>
                   ) : (
                     <DataTable
-                      data={filteredDataone}
+                      data={filterSoftDeletedRows(filteredDataone, "intake_sud", selectedBranch)}
                       columns={tableColumnsFDAList}
                       striped
                       center

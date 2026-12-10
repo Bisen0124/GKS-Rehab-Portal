@@ -117,6 +117,7 @@ import { getTranslation } from "../../utils/translator";
 
 import TableExportButtons from "../Common/TableExportButtons";
 import { filterPendingTopTableRows } from "../../utils/tableFilterHelper";
+import { confirmAndSoftDelete, filterSoftDeletedRows, getCompletedRowKey } from "../../utils/softDeleteHelper";
 import { SaveDraftButton, DraftNoticeBanner } from "../Common/SaveDraftButton";
 import { loadDraft, clearDraft, safeDate } from "../../utils/formDraftManager";
 import ModalActionButtons from "../Common/ModalActionButtons";
@@ -489,6 +490,23 @@ function CBT() {
               type="edit"
               onClick={() => handleEditCBTIndividualData(row.cbt_id)}
               title={getTranslation("Edit/संपादन करना", lang)}
+            />
+            <TableActionButton
+              type="delete"
+              onClick={() =>
+                confirmAndSoftDelete({
+                  moduleKey: "cbt",
+                  branchId: selectedBranch,
+                  row,
+                  deleteUrl: `https://gks-yjdc.onrender.com/api/cbt/delete-assessment/${row.cbt_id}?branch_id=${selectedBranch}`,
+                  lang,
+                  onDeleted: (key) => {
+                    setDataSecondTbl((prev) => prev.filter((r) => getCompletedRowKey(r) !== key));
+                    setFilteredSecondTblData((prev) => prev.filter((r) => getCompletedRowKey(r) !== key));
+                  },
+                })
+              }
+              title={getTranslation("Delete / हटाएँ", lang)}
             />
           </ActionButtonsGroup>
         ),
@@ -1185,59 +1203,49 @@ const token = localStorage.getItem("Authorization");
   e.preventDefault();
   setIsLoading(true);
 
+  const cbtIdToUpdate = CBTindividuallUpdateData?.cbt_id || viewCBTData?.cbt_id;
+  if (!cbtIdToUpdate) {
+    setIsLoading(false);
+    Swal.fire({
+      icon: "error",
+      title: getTranslation("Error Updating CBT!/सीबीटी अपडेट करने में त्रुटि!", lang),
+      text: "CBT assessment ID is missing.",
+    });
+    return;
+  }
+
+  const formattedDate = CBTindividuallUpdateData.date_of_assessment
+    ? new Date(CBTindividuallUpdateData.date_of_assessment).toISOString().split("T")[0]
+    : "";
+
   const payload = {
     user_id: CBTindividuallUpdateData.user_id,
-    date_of_assessment: CBTindividuallUpdateData.date_of_assessment
-      ? new Date(CBTindividuallUpdateData.date_of_assessment).toISOString().split("T")[0]
-      : "",
-
-    orientation_score: CBTindividuallUpdateData.orientation_score || 0,
-    user_id: CBTindividuallUpdateData.user_id || "",
-    date_of_assessment: CBTindividuallUpdateData.date_of_assessment || "",
-
-    day_score: CBTindividuallUpdateData.day_score || 0,
-    date_score: CBTindividuallUpdateData.date_score || 0,
-    month_score: CBTindividuallUpdateData.month_score || 0,
-    year_score: CBTindividuallUpdateData.year_score || 0,
-    state_score: CBTindividuallUpdateData.state_score || 0,
-    district_score: CBTindividuallUpdateData.district_score || 0,
-    city_score: CBTindividuallUpdateData.city_score || 0,
-    hospital_name_score: CBTindividuallUpdateData.hospital_name_score || 0,
-    floor_score: CBTindividuallUpdateData.floor_score || 0,
-    room_number_score: CBTindividuallUpdateData.room_number_score || 0,
-    ward_number_score: CBTindividuallUpdateData.ward_number_score || 0,
-
-    identify_season_score: CBTindividuallUpdateData.identify_season_score || 0,
-    word_recall_score: CBTindividuallUpdateData.word_recall_score || 0,
-    subtract_numbers_score: CBTindividuallUpdateData.subtract_numbers_score || 0,
-    recall_three_words_score: CBTindividuallUpdateData.recall_three_words_score || 0,
-    identify_objects_score: CBTindividuallUpdateData.identify_objects_score || 0,
-    repetition_score: CBTindividuallUpdateData.repetition_score || 0,
-    complex_command_score: CBTindividuallUpdateData.complex_command_score || 0,
-    read_and_obey_score: CBTindividuallUpdateData.read_and_obey_score || 0,
-    write_sentence_score: CBTindividuallUpdateData.write_sentence_score || 0,
-    copy_design_score: CBTindividuallUpdateData.copy_design_score || 0,
-    sleep_score: CBTindividuallUpdateData.sleep_score || 0,
-    breakfast_question_score: CBTindividuallUpdateData.breakfast_question_score || 0,
-    independence_day_score: CBTindividuallUpdateData.independence_day_score || 0,
-    object_naming_score: CBTindividuallUpdateData.object_naming_score || 0,
-    written_instruction_score: CBTindividuallUpdateData.written_instruction_score || 0,
-    prime_minister_score: CBTindividuallUpdateData.prime_minister_score || 0,
-    chief_minister_score: CBTindividuallUpdateData.chief_minister_score || 0,
-
-    total_score: CBTindividuallUpdateData.total_score || 0,
+    date_of_assessment: formattedDate,
+    orientation_score: Number(CBTindividuallUpdateData.orientation_score) || 0,
+    word_recall_score: Number(CBTindividuallUpdateData.word_recall_score) || 0,
+    months_backwards_score: Number(CBTindividuallUpdateData.months_backwards_score) || 0,
+    serial_3_score: Number(CBTindividuallUpdateData.serial_3_score) || 0,
+    serial_7_score: Number(CBTindividuallUpdateData.serial_7_score) || 0,
+    backward_counting_score: Number(CBTindividuallUpdateData.backward_counting_score) || 0,
+    dinner_question_score: Number(CBTindividuallUpdateData.dinner_question_score) || 0,
+    breakfast_question_score: Number(CBTindividuallUpdateData.breakfast_question_score) || 0,
+    independence_day_score: Number(CBTindividuallUpdateData.independence_day_score) || 0,
+    object_naming_score: Number(CBTindividuallUpdateData.object_naming_score) || 0,
+    written_instruction_score: Number(CBTindividuallUpdateData.written_instruction_score) || 0,
+    prime_minister_score: Number(CBTindividuallUpdateData.prime_minister_score) || 0,
+    chief_minister_score: Number(CBTindividuallUpdateData.chief_minister_score) || 0,
+    total_score: Number(CBTindividuallUpdateData.total_score) || 0,
     space_for_work: CBTindividuallUpdateData.space_for_work || "",
     remarks: CBTindividuallUpdateData.remarks || "",
     prepared_by: CBTindividuallUpdateData.prepared_by || "",
   };
 
   console.log("CBT Updated Assessment Payload =>", payload);
-//Readmission CBT API
   try {
-    const branch_id = selectedBranch; // make sure `selectedBranch` 
+    const branch_id = selectedBranch;
     const token = localStorage.getItem("Authorization");
     const response = await fetch(
-      `https://gks-yjdc.onrender.com/api/cbt/update-assessment/${viewCBTData.cbt_id}?branch_id=${branch_id}`,
+      `https://gks-yjdc.onrender.com/api/cbt/update-assessment/${cbtIdToUpdate}?branch_id=${branch_id}`,
       {
         method: "PUT",
         headers: {
@@ -1323,7 +1331,7 @@ const token = localStorage.getItem("Authorization");
                     </div>
                     <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                       <TableExportButtons
-                        data={filterPendingTopTableRows(filteredData, dataSecondTbl)}
+                        data={filterPendingTopTableRows(filteredData, filterSoftDeletedRows(dataSecondTbl, "cbt", selectedBranch))}
                         columns={tableColumns}
                         filename="CBT_Registration_List"
                         title={getTranslation("Cognitive Behavioral Test Registration List / सीबीटी पंजीकरण सूची", lang)}
@@ -1336,7 +1344,7 @@ const token = localStorage.getItem("Authorization");
                     </div>
                   ) : (
                     <DataTable
-                      data={filterPendingTopTableRows(filteredData, dataSecondTbl)}
+                      data={filterPendingTopTableRows(filteredData, filterSoftDeletedRows(dataSecondTbl, "cbt", selectedBranch))}
                       columns={tableColumns}
                       striped
                       center
@@ -1399,7 +1407,7 @@ const token = localStorage.getItem("Authorization");
                                         </div>
                                         <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                                             <TableExportButtons
-                                                data={filteredSecondTblData}
+                                                data={filterSoftDeletedRows(filteredSecondTblData, "cbt", selectedBranch)}
                                                 columns={tableColumnsSecoundTbl}
                                                 filename="All_CBT_Patient_List"
                                                 title={getTranslation("All Cognitive Behavioral Test Patient List / सभी संज्ञानात्मक व्यवहार परीक्षण रोगी सूची", lang)}
@@ -1412,7 +1420,7 @@ const token = localStorage.getItem("Authorization");
                                         </div>
                                     ) : (
                                         <DataTable
-                                            data={filteredSecondTblData}
+                                            data={filterSoftDeletedRows(filteredSecondTblData, "cbt", selectedBranch)}
                                             columns={tableColumnsSecoundTbl}
                                             striped
                                             center

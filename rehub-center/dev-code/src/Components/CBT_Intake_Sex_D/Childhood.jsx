@@ -118,6 +118,7 @@ import { getTranslation } from "../../utils/translator";
 import PatientViewHeader from "../Common/PatientViewHeader";
 import TableExportButtons from "../Common/TableExportButtons";
 import { filterPendingTopTableRows } from "../../utils/tableFilterHelper";
+import { confirmAndSoftDelete, filterSoftDeletedRows, getCompletedRowKey } from "../../utils/softDeleteHelper";
 import { SaveDraftButton, DraftNoticeBanner } from "../Common/SaveDraftButton";
 import { loadDraft, clearDraft, safeDate } from "../../utils/formDraftManager";
 import ModalActionButtons from "../Common/ModalActionButtons";
@@ -466,6 +467,23 @@ function Childhood() {
             }
             title={getTranslation("Edit/संपादन करना", lang)}
           />
+            <TableActionButton
+              type="delete"
+              onClick={() =>
+                confirmAndSoftDelete({
+                  moduleKey: "childhood",
+                  branchId: selectedBranch,
+                  row,
+                  deleteUrl: `https://gks-yjdc.onrender.com/api/intake-childhood/delete-assessment/${row.intake_childhood_id}?branch_id=${selectedBranch}`,
+                  lang,
+                  onDeleted: (key) => {
+                    setfdaData((prev) => prev.filter((r) => getCompletedRowKey(r) !== key));
+                    setFilteredDataone((prev) => prev.filter((r) => getCompletedRowKey(r) !== key));
+                  },
+                })
+              }
+              title={getTranslation("Delete / हटाएँ", lang)}
+            />
         </ActionButtonsGroup>
       ),
     },
@@ -1174,6 +1192,186 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
    //Print viewable form data handler
                  const handlePrint = () => printElementAsPdf(pdfRef.current);
 
+  // Reusable Dropdown + "Others" description box helpers (space-typing safe)
+  const CHILDHOOD_PARENTING_OPTIONS = [
+    { value: "With Mother Father", label: "With Mother Father / माँ-बाप के साथ" },
+    { value: "With Grand Parent", label: "With Grand Parent / दादा-दादी के साथ" },
+    { value: "In Hostel", label: "In Hostel / हॉस्टल में" },
+    { value: "With Relatives", label: "With Relatives / रिश्तेदारों के साथ" },
+    { value: "With Single Parent", label: "With Single Parent / सिंगल पेरेंट के साथ" },
+  ];
+
+  const CHILDHOOD_SOCIALITY_OPTIONS = [
+    { value: "Sociality", label: "Sociality / सामाजिकता" },
+    { value: "Addict Surrounding", label: "Addict Surrounding / आस-पास की लत" },
+    { value: "Social Atmosphere", label: "Social Atmosphere / सामाजिक माहौल" },
+    { value: "Anti Social Locality", label: "Anti Social Locality / असामाजिक इलाका" },
+  ];
+
+  const CHILDHOOD_DROPOUT_OPTIONS = [
+    { value: "Addiction", label: "Addiction / लत" },
+    { value: "Personal", label: "Personal / पर्सनल" },
+    { value: "NA", label: "NA" },
+  ];
+
+  const CHILDHOOD_ABUSE_OPTIONS = [
+    { value: "Emotionally", label: "1. Emotionally / भावनात्मक रूप से" },
+    { value: "Physically", label: "2. Physically / शारीरिक रूप से" },
+    { value: "Sexually", label: "3. Sexually / यौन रूप से" },
+    { value: "None", label: "None / कोई नहीं" },
+  ];
+
+  const HIGH_RISK_PLACEHOLDER =
+    "Actions or habits that increase the chance of physical harm / ऐसे कार्य या आदतें जो शारीरिक नुकसान की संभावना बढ़ाती हैं";
+
+  const parseDropdownWithOthers = (rawVal, options) => {
+    const str = String(rawVal || "");
+    const trimmed = str.trim();
+    if (!trimmed) return { selectVal: "", otherText: "" };
+    if (options.some((o) => o.value === trimmed)) {
+      return { selectVal: trimmed, otherText: "" };
+    }
+    if (/^Other(s)?\s*:/i.test(str)) {
+      return { selectVal: "Others", otherText: str.replace(/^Other(s)?\s*:\s?/i, "") };
+    }
+    if (/^Other(s)?$/i.test(trimmed)) {
+      return { selectVal: "Others", otherText: "" };
+    }
+    return { selectVal: "Others", otherText: str };
+  };
+
+  const formatDropdownWithOthers = (selectVal, otherText) => {
+    if (selectVal !== "Others") return selectVal || "";
+    const raw = String(otherText || "");
+    return raw ? `Others: ${raw}` : "Others";
+  };
+
+  const renderDropdownWithOthersField = (name, currentVal, options, descPlaceholder, onChangeVal) => {
+    const { selectVal, otherText } = parseDropdownWithOthers(currentVal, options);
+    return (
+      <>
+        <select
+          className="form-control"
+          name={name}
+          value={selectVal}
+          onChange={(e) => {
+            const nextSel = e.target.value;
+            onChangeVal(formatDropdownWithOthers(nextSel, nextSel === "Others" ? otherText : ""));
+          }}
+        >
+          <option value="">{getTranslation("Select / चुनें", lang)}</option>
+          {options.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {getTranslation(opt.label, lang)}
+            </option>
+          ))}
+          <option value="Others">{getTranslation("Others / अन्य", lang)}</option>
+        </select>
+        {selectVal === "Others" && (
+          <div className="mt-2">
+            <VoiceTextarea
+              label={getTranslation("Description / विवरण", lang)}
+              className="form-control"
+              rows="2"
+              name={`${name}_others`}
+              placeholder={getTranslation(descPlaceholder, lang)}
+              value={otherText}
+              onChange={(e) => onChangeVal(formatDropdownWithOthers("Others", e.target.value))}
+            />
+          </div>
+        )}
+      </>
+    );
+  };
+
+  const renderAbuseHistoryCheckboxes = (
+    selectedTypes = [],
+    description = "",
+    onChangeTypes,
+    onChangeDescription,
+    idPrefix = "create"
+  ) => {
+    const normalizedTypes = Array.isArray(selectedTypes)
+      ? selectedTypes
+      : typeof selectedTypes === "string" && selectedTypes.trim()
+      ? selectedTypes.split(",").map((s) => s.trim()).filter(Boolean)
+      : [];
+
+    const toggleType = (val, checked) => {
+      let next = [...normalizedTypes];
+      if (val === "None") {
+        next = checked ? ["None"] : [];
+      } else {
+        next = next.filter((t) => t !== "None");
+        if (checked) {
+          if (!next.includes(val)) next.push(val);
+        } else {
+          next = next.filter((t) => t !== val);
+        }
+      }
+      onChangeTypes(next);
+    };
+
+    return (
+      <div className="p-3 rounded-3 border" style={{ backgroundColor: "#f8fafc", borderColor: "#e2e8f0" }}>
+        <div className="d-flex flex-wrap gap-2 mb-3">
+          {CHILDHOOD_ABUSE_OPTIONS.map((opt) => {
+            const inputId = `${idPrefix}-abuse-${opt.value}`;
+            const isChecked = normalizedTypes.includes(opt.value);
+            return (
+              <div
+                key={opt.value}
+                className="d-inline-flex align-items-center"
+                style={{
+                  gap: "8px",
+                  backgroundColor: isChecked ? "#ecfdf5" : "#ffffff",
+                  border: isChecked ? "1px solid #24695c" : "1px solid #cbd5e1",
+                  borderRadius: "8px",
+                  padding: "6px 10px",
+                  minHeight: "34px",
+                  lineHeight: 1.2,
+                }}
+              >
+                <Input
+                  id={inputId}
+                  type="checkbox"
+                  className="form-check-input m-0"
+                  style={{ width: "16px", height: "16px", margin: 0, flexShrink: 0, cursor: "pointer" }}
+                  checked={isChecked}
+                  onChange={(e) => toggleType(opt.value, e.target.checked)}
+                />
+                <Label
+                  htmlFor={inputId}
+                  className="m-0"
+                  style={{
+                    fontWeight: isChecked ? "600" : "500",
+                    color: isChecked ? "#14532d" : "#334155",
+                    fontSize: "13px",
+                    lineHeight: 1.2,
+                    margin: 0,
+                    cursor: "pointer",
+                    userSelect: "none",
+                  }}
+                >
+                  {getTranslation(opt.label, lang)}
+                </Label>
+              </div>
+            );
+          })}
+        </div>
+        <VoiceTextarea
+          label={getTranslation("Description / विवरण", lang)}
+          className="form-control"
+          rows="3"
+          name="abuse_history_description"
+          placeholder={getTranslation("Describe abuse history if any... / यदि कोई दुर्व्यवहार हुआ हो तो विवरण लिखें...", lang)}
+          value={description || ""}
+          onChange={(e) => onChangeDescription(e.target.value)}
+        />
+      </div>
+    );
+  };
+
   return (
     <Fragment>
       {/* register user data into data table format start */}
@@ -1208,7 +1406,7 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
                     </div>
                     <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                       <TableExportButtons
-                        data={filterPendingTopTableRows(filteredData, getfdaData)}
+                        data={filterPendingTopTableRows(filteredData, filterSoftDeletedRows(getfdaData, "childhood", selectedBranch))}
                         columns={tableColumns}
                         filename="Childhood_History_Registration_List"
                         title={getTranslation("Childhood History Registration List / बचपन का इतिहास पंजीकरण सूची", lang)}
@@ -1221,7 +1419,7 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
                     </div>
                   ) : (
                     <DataTable
-                      data={filterPendingTopTableRows(filteredData, getfdaData)}
+                      data={filterPendingTopTableRows(filteredData, filterSoftDeletedRows(getfdaData, "childhood", selectedBranch))}
                       columns={tableColumns}
                       striped
                       center
@@ -1279,7 +1477,7 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
                     </div>
                     <div className="col-md-7 col-12 d-flex justify-content-md-end justify-content-start">
                       <TableExportButtons
-                        data={filteredDataone}
+                        data={filterSoftDeletedRows(filteredDataone, "childhood", selectedBranch)}
                         columns={tableColumnsFDAList}
                         filename="All_Childhood_Patient_List"
                         title={getTranslation("All Childhood Patient Data List / सभी बचपन रोगी डेटा सूची", lang)}
@@ -1292,7 +1490,7 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
                     </div>
                   ) : (
                     <DataTable
-                      data={filteredDataone}
+                      data={filterSoftDeletedRows(filteredDataone, "childhood", selectedBranch)}
                       columns={tableColumnsFDAList}
                       striped
                       center
@@ -1389,34 +1587,13 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
   onChange={handleChange}
 /> */}
 
-<select
-  className="form-control"
-  name="parenting_history"
-  value={formData.parenting_history || ""}
-  onChange={handleChange}
->
-  <option value="">{getTranslation("Select / चुनें", lang)}</option>
-
-  <option value="With Mother Father">
-    {getTranslation("With Mother Father / माँ-बाप के साथ", lang)}
-  </option>
-
-  <option value="With Grand Parent">
-    {getTranslation("With Grand Parent / दादा-दादी के साथ", lang)}
-  </option>
-
-  <option value="In Hostel">
-    {getTranslation("In Hostel / हॉस्टल में", lang)}
-  </option>
-
-  <option value="With Relatives">
-    {getTranslation("With Relatives / रिश्तेदारों के साथ", lang)}
-  </option>
-
-  <option value="With Single Parent">
-    {getTranslation("With Single Parent / सिंगल पेरेंट के साथ", lang)}
-  </option>
-</select>
+{renderDropdownWithOthersField(
+  "parenting_history",
+  formData.parenting_history,
+  CHILDHOOD_PARENTING_OPTIONS,
+  "Describe parenting history... / पालन-पोषण इतिहास का विवरण लिखें...",
+  (val) => setFormData((prev) => ({ ...prev, parenting_history: val }))
+)}
 
               </FormGroup>
             </div>
@@ -1469,30 +1646,13 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
   placeholder="Enter sociality details..."
 /> */}
 
-<select
-  className="form-control"
-  name="sociality_born_living"
-  value={formData.sociality_born_living || ""}
-  onChange={handleChange}
->
-  <option value="">{getTranslation("Select / चुनें", lang)}</option>
-
-  <option value="Sociality">
-    {getTranslation("Sociality / सामाजिकता", lang)}
-  </option>
-
-  <option value="Addict Surrounding">
-    {getTranslation("Addict Surrounding / आस-पास की लत", lang)}
-  </option>
-
-  <option value="Social Atmosphere">
-    {getTranslation("Social Atmosphere / सामाजिक माहौल", lang)}
-  </option>
-
-  <option value="Anti Social Locality">
-    {getTranslation("Anti Social Locality / असामाजिक इलाका", lang)}
-  </option>
-</select>
+{renderDropdownWithOthersField(
+  "sociality_born_living",
+  formData.sociality_born_living,
+  CHILDHOOD_SOCIALITY_OPTIONS,
+  "Describe sociality / living environment... / सामाजिकता का विवरण लिखें...",
+  (val) => setFormData((prev) => ({ ...prev, sociality_born_living: val }))
+)}
 
 
               <br />
@@ -1511,7 +1671,7 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
   name="high_risk_behavior"
   value={formData.high_risk_behavior || ""}
   onChange={handleChange}
-  placeholder="Enter high risk behavior..."
+  placeholder={getTranslation(HIGH_RISK_PLACEHOLDER, lang)}
 />
 
             </div>
@@ -1557,13 +1717,13 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
                   onChange={handleChange}
                 /> */}
 
-<VoiceTextarea
-  className="form-control"
-  rows="3"
-  name="abuse_history_description"
-  value={formData.abuse_history_description || ""}
-  onChange={handleChange}
-/>
+{renderAbuseHistoryCheckboxes(
+  formData.abuse_history_types,
+  formData.abuse_history_description,
+  (types) => setFormData((prev) => ({ ...prev, abuse_history_types: types })),
+  (desc) => setFormData((prev) => ({ ...prev, abuse_history_description: desc })),
+  "childhood-create"
+)}
 
               </FormGroup>
             </div>
@@ -1716,27 +1876,13 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
    onChange={handleChange}
 /> */}
 
-<select
-  className="form-control"
-  name="dropout_reason"
-  value={formData.dropout_reason || ""}
-  onChange={handleChange}
->
-<option value="">{getTranslation("Select / चुनें", lang)}</option>
-
-<option value="Addiction">
-  {getTranslation("Addiction / लत", lang)}
-</option>
-
-<option value="Personal">
-  {getTranslation("Personal / पर्सनल", lang)}
-</option>
-
-<option value="NA">
-  {getTranslation("NA", lang)}
-</option>
-
-</select>
+{renderDropdownWithOthersField(
+  "dropout_reason",
+  formData.dropout_reason,
+  CHILDHOOD_DROPOUT_OPTIONS,
+  "Describe dropout reason... / पढ़ाई छोड़ने का कारण लिखें...",
+  (val) => setFormData((prev) => ({ ...prev, dropout_reason: val }))
+)}
 
 
               </FormGroup>
@@ -2183,39 +2329,13 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
    }
 /> */}
 
-<select
-  className="form-control"
-  name="parenting_history"
-  value={ChildhoodEditData?.parenting_history || ""}
-  onChange={(e) =>
-    setChildhoodEditData((prev) => ({
-      ...prev,
-      parenting_history: e.target.value,
-    }))
-  }
->
-  <option value="">{getTranslation("Select / चुनें", lang)}</option>
-
-  <option value="With Mother Father">
-    {getTranslation("With Mother Father / माँ-बाप के साथ", lang)}
-  </option>
-
-  <option value="With Grand Parent">
-    {getTranslation("With Grand Parent / दादा-दादी के साथ", lang)}
-  </option>
-
-  <option value="In Hostel">
-    {getTranslation("In Hostel / हॉस्टल में", lang)}
-  </option>
-
-  <option value="With Relatives">
-    {getTranslation("With Relatives / रिश्तेदारों के साथ", lang)}
-  </option>
-
-  <option value="With Single Parent">
-    {getTranslation("With Single Parent / सिंगल पेरेंट के साथ", lang)}
-  </option>
-</select>
+{renderDropdownWithOthersField(
+  "parenting_history",
+  ChildhoodEditData?.parenting_history,
+  CHILDHOOD_PARENTING_OPTIONS,
+  "Describe parenting history... / पालन-पोषण इतिहास का विवरण लिखें...",
+  (val) => setChildhoodEditData((prev) => ({ ...prev, parenting_history: val }))
+)}
 
 
               </FormGroup>
@@ -2285,35 +2405,13 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
    }
 /> */}
 
-<select
-  className="form-control"
-  name="sociality_born_living"
-  value={ChildhoodEditData?.sociality_born_living || ""}
-  onChange={(e) =>
-    setChildhoodEditData((prev) => ({
-      ...prev,
-      sociality_born_living: e.target.value,
-    }))
-  }
->
-  <option value="">{getTranslation("Select / चुनें", lang)}</option>
-
-  <option value="Sociality">
-    {getTranslation("Sociality / सामाजिकता", lang)}
-  </option>
-
-  <option value="Addict Surrounding">
-    {getTranslation("Addict Surrounding / आस-पास की लत", lang)}
-  </option>
-
-  <option value="Social Atmosphere">
-    {getTranslation("Social Atmosphere / सामाजिक माहौल", lang)}
-  </option>
-
-  <option value="Anti Social Locality">
-    {getTranslation("Anti Social Locality / असामाजिक इलाका", lang)}
-  </option>
-</select>
+{renderDropdownWithOthersField(
+  "sociality_born_living",
+  ChildhoodEditData?.sociality_born_living,
+  CHILDHOOD_SOCIALITY_OPTIONS,
+  "Describe sociality / living environment... / सामाजिकता का विवरण लिखें...",
+  (val) => setChildhoodEditData((prev) => ({ ...prev, sociality_born_living: val }))
+)}
 
 
               <br />
@@ -2334,6 +2432,7 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
    className="form-control"
    rows="3"
    name="high_risk_behavior"
+   placeholder={getTranslation(HIGH_RISK_PLACEHOLDER, lang)}
    value={ChildhoodEditData?.high_risk_behavior || ""}
    onChange={(e) =>
      setChildhoodEditData((prev) => ({
@@ -2399,18 +2498,13 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
                   }
                 /> */}
 
-<VoiceTextarea
-   className="form-control"
-   rows="3"
-   name="abuse_history_description"
-   value={ChildhoodEditData?.abuse_history_description || ""}
-   onChange={(e) =>
-     setChildhoodEditData((prev) => ({
-       ...prev,
-       abuse_history_description: e.target.value,
-     }))
-   }
-/>
+{renderAbuseHistoryCheckboxes(
+  ChildhoodEditData?.abuse_history_types,
+  ChildhoodEditData?.abuse_history_description,
+  (types) => setChildhoodEditData((prev) => ({ ...prev, abuse_history_types: types })),
+  (desc) => setChildhoodEditData((prev) => ({ ...prev, abuse_history_description: desc })),
+  "childhood-edit"
+)}
 
               </FormGroup>
             </div>
@@ -2607,32 +2701,13 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
                   }
 />  */}
 
-<select
-  className="form-control"
-  name="dropout_reason"
-  value={ChildhoodEditData?.dropout_reason || ""}
-  onChange={(e) =>
-    setChildhoodEditData((prev) => ({
-      ...prev,
-      dropout_reason: e.target.value,
-    }))
-  }
->
-<option value="">{getTranslation("Select / चुनें", lang)}</option>
-
-<option value="Addiction">
-  {getTranslation("Addiction / लत", lang)}
-</option>
-
-<option value="Personal">
-  {getTranslation("Personal / पर्सनल", lang)}
-</option>
-
-<option value="NA">
-  {getTranslation("NA", lang)}
-</option>
-
-</select>
+{renderDropdownWithOthersField(
+  "dropout_reason",
+  ChildhoodEditData?.dropout_reason,
+  CHILDHOOD_DROPOUT_OPTIONS,
+  "Describe dropout reason... / पढ़ाई छोड़ने का कारण लिखें...",
+  (val) => setChildhoodEditData((prev) => ({ ...prev, dropout_reason: val }))
+)}
 
 
               </FormGroup>
@@ -2947,39 +3022,13 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
             }
 />  */}
 
-<select
-  className="form-control"
-  name="parenting_history"
-  value={ChildhoodPrefillData?.parenting_history || ""}
-  onChange={(e) =>
-    setChildhoodPrefillData((prev) => ({
-      ...prev,
-      parenting_history: e.target.value,
-    }))
-  }
->
-  <option value="">{getTranslation("Select / चुनें", lang)}</option>
-
-  <option value="With Mother Father">
-    {getTranslation("With Mother Father / माँ-बाप के साथ", lang)}
-  </option>
-
-  <option value="With Grand Parent">
-    {getTranslation("With Grand Parent / दादा-दादी के साथ", lang)}
-  </option>
-
-  <option value="In Hostel">
-    {getTranslation("In Hostel / हॉस्टल में", lang)}
-  </option>
-
-  <option value="With Relatives">
-    {getTranslation("With Relatives / रिश्तेदारों के साथ", lang)}
-  </option>
-
-  <option value="With Single Parent">
-    {getTranslation("With Single Parent / सिंगल पेरेंट के साथ", lang)}
-  </option>
-</select>
+{renderDropdownWithOthersField(
+  "parenting_history",
+  ChildhoodPrefillData?.parenting_history,
+  CHILDHOOD_PARENTING_OPTIONS,
+  "Describe parenting history... / पालन-पोषण इतिहास का विवरण लिखें...",
+  (val) => setChildhoodPrefillData((prev) => ({ ...prev, parenting_history: val }))
+)}
 
 
         </FormGroup>
@@ -3049,35 +3098,13 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
      }))
    }
 />  */}
-<select
-  className="form-control"
-  name="sociality_born_living"
-  value={ChildhoodPrefillData?.sociality_born_living || ""}
-  onChange={(e) =>
-    setChildhoodPrefillData((prev) => ({
-      ...prev,
-      sociality_born_living: e.target.value,
-    }))
-  }
->
-  <option value="">{getTranslation("Select / चुनें", lang)}</option>
-
-  <option value="Sociality">
-    {getTranslation("Sociality / सामाजिकता", lang)}
-  </option>
-
-  <option value="Addict Surrounding">
-    {getTranslation("Addict Surrounding / आस-पास की लत", lang)}
-  </option>
-
-  <option value="Social Atmosphere">
-    {getTranslation("Social Atmosphere / सामाजिक माहौल", lang)}
-  </option>
-
-  <option value="Anti Social Locality">
-    {getTranslation("Anti Social Locality / असामाजिक इलाका", lang)}
-  </option>
-</select>
+{renderDropdownWithOthersField(
+  "sociality_born_living",
+  ChildhoodPrefillData?.sociality_born_living,
+  CHILDHOOD_SOCIALITY_OPTIONS,
+  "Describe sociality / living environment... / सामाजिकता का विवरण लिखें...",
+  (val) => setChildhoodPrefillData((prev) => ({ ...prev, sociality_born_living: val }))
+)}
 
 
         <br />
@@ -3098,6 +3125,7 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
    className="form-control"
    rows="3"
    name="high_risk_behavior"
+   placeholder={getTranslation(HIGH_RISK_PLACEHOLDER, lang)}
           value={ChildhoodPrefillData?.high_risk_behavior || ""}
           onChange={(e) =>
             setChildhoodPrefillData((prev) => ({
@@ -3161,18 +3189,13 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
             }
           /> */}
 
-<VoiceTextarea
-   className="form-control"
-   rows="3"
-   name="abuse_history_description"
-   value={ChildhoodPrefillData?.abuse_history_description || ""}
-   onChange={(e) =>
-     setChildhoodPrefillData((prev) => ({
-       ...prev,
-       abuse_history_description: e.target.value,
-     }))
-   }
-/> 
+{renderAbuseHistoryCheckboxes(
+  ChildhoodPrefillData?.abuse_history_types,
+  ChildhoodPrefillData?.abuse_history_description,
+  (types) => setChildhoodPrefillData((prev) => ({ ...prev, abuse_history_types: types })),
+  (desc) => setChildhoodPrefillData((prev) => ({ ...prev, abuse_history_description: desc })),
+  "childhood-readmit"
+)} 
 
         </FormGroup>
       </div>
@@ -3367,32 +3390,13 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
    }
 />  */}
 
-<select
-  className="form-control"
-  name="dropout_reason"
-  value={ChildhoodPrefillData?.dropout_reason || ""}
-  onChange={(e) =>
-    setChildhoodPrefillData((prev) => ({
-      ...prev,
-      dropout_reason: e.target.value,
-    }))
-  }
->
-<option value="">{getTranslation("Select / चुनें", lang)}</option>
-
-<option value="Addiction">
-  {getTranslation("Addiction / लत", lang)}
-</option>
-
-<option value="Personal">
-  {getTranslation("Personal / पर्सनल", lang)}
-</option>
-
-<option value="NA">
-  {getTranslation("NA", lang)}
-</option>
-
-</select>
+{renderDropdownWithOthersField(
+  "dropout_reason",
+  ChildhoodPrefillData?.dropout_reason,
+  CHILDHOOD_DROPOUT_OPTIONS,
+  "Describe dropout reason... / पढ़ाई छोड़ने का कारण लिखें...",
+  (val) => setChildhoodPrefillData((prev) => ({ ...prev, dropout_reason: val }))
+)}
 
 
         </FormGroup>
