@@ -1218,7 +1218,7 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
     { value: "Emotionally", label: "1. Emotionally / भावनात्मक रूप से" },
     { value: "Physically", label: "2. Physically / शारीरिक रूप से" },
     { value: "Sexually", label: "3. Sexually / यौन रूप से" },
-    { value: "None", label: "None / कोई नहीं" },
+    { value: "Other", label: "Other / अन्य" },
   ];
 
   const HIGH_RISK_PLACEHOLDER =
@@ -1299,15 +1299,10 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
 
     const toggleType = (val, checked) => {
       let next = [...normalizedTypes];
-      if (val === "None") {
-        next = checked ? ["None"] : [];
+      if (checked) {
+        if (!next.includes(val)) next.push(val);
       } else {
-        next = next.filter((t) => t !== "None");
-        if (checked) {
-          if (!next.includes(val)) next.push(val);
-        } else {
-          next = next.filter((t) => t !== val);
-        }
+        next = next.filter((t) => t !== val);
       }
       onChangeTypes(next);
     };
@@ -1706,7 +1701,7 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
             <div className="col-md-12 mt-3 mb-3">
               <FormGroup className="mb-0">
                 <Label>
-                  {getTranslation("Has anyone ever abused you? 1.Emotionally? 2.Physically? 3.Sexually? / क्या कभी किसी ने आपके साथ दुर्व्यवहार किया है? 1. भावनात्मक रूप से? 2. शारीरिक रूप से? 3. यौन रूप से?",lang)}
+                  {getTranslation("Has anyone ever abused you? / क्या कभी किसी ने आपके साथ दुर्व्यवहार किया है?",lang)}
                 </Label>
                 {/* <Input
                   type="textarea"
@@ -2483,7 +2478,7 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
             <div className="col-md-12 mt-3 mb-3">
               <FormGroup className="mb-0">
                 <Label>
-                  {getTranslation("Has anyone ever abused you? 1.Emotionally? 2.Physically? 3.Sexually? / क्या कभी किसी ने आपके साथ दुर्व्यवहार किया है? 1. भावनात्मक रूप से? 2. शारीरिक रूप से? 3. यौन रूप से?",lang)}
+                  {getTranslation("Has anyone ever abused you? / क्या कभी किसी ने आपके साथ दुर्व्यवहार किया है?",lang)}
                 </Label>
                 {/* <Input
                   type="textarea"
@@ -3174,7 +3169,7 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
       <div className="col-md-12 mt-3 mb-3">
         <FormGroup className="mb-0">
           <Label>
-            {getTranslation("Has anyone ever abused you? 1.Emotionally? 2.Physically? 3.Sexually? / क्या कभी किसी ने आपके साथ दुर्व्यवहार किया है? 1. भावनात्मक रूप से? 2. शारीरिक रूप से? 3. यौन रूप से?",lang)}
+            {getTranslation("Has anyone ever abused you? / क्या कभी किसी ने आपके साथ दुर्व्यवहार किया है?",lang)}
           </Label>
           {/* <Input
             type="textarea"
