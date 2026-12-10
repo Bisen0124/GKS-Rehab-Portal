@@ -608,17 +608,32 @@ function Childhood() {
         ? formData.dateOfAssessment.toISOString().split("T")[0]
         : null,
 
-      parenting_history: formData.parenting_history || "",
+      ...splitChildhoodDropdownForApi(
+        formData.parenting_history,
+        CHILDHOOD_PARENTING_OPTIONS,
+        "parenting_history",
+        "parenting_history_others"
+      ),
       family_dispute_childhood: formData.family_dispute_childhood || "",
-      sociality_born_living: formData.sociality_born_living || "",
+      ...splitChildhoodDropdownForApi(
+        formData.sociality_born_living,
+        CHILDHOOD_SOCIALITY_OPTIONS,
+        "sociality_born_living",
+        "sociality_others"
+      ),
       high_risk_behavior: formData.high_risk_behavior || "",
       impact_substance_movies: formData.impact_substance_movies || "",
-      abuse_history_types: formData.abuse_history_types || [], // If checkboxes
-      abuse_history_description: formData.abuse_history_description || "",
+      abuse_history_types: cleanAbuseTypesForApi(formData.abuse_history_types),
+      abuse_history_others: String(formData.abuse_history_description || "").trim() || null,
 
       education_status: formData.education_status || "",
       occupational_status: formData.occupational_status || "",
-      dropout_reason: formData.dropout_reason || "",
+      ...splitChildhoodDropdownForApi(
+        formData.dropout_reason,
+        CHILDHOOD_DROPOUT_OPTIONS,
+        "dropout_reason",
+        "dropout_reason_others"
+      ),
       study_work_details: formData.study_work_details || "",
       hobbies: formData.hobbies || "",
       extra_skills: formData.extra_skills || "",
@@ -808,18 +823,31 @@ function Childhood() {
           : "",
 
         // Childhood-specific fields
-        parenting_history: latestAssessment.parenting_history || "",
+        parenting_history: combineChildhoodDropdownFromApi(
+          latestAssessment.parenting_history,
+          latestAssessment.parenting_history_others
+        ),
         family_dispute_childhood:
           latestAssessment.family_dispute_childhood || "",
-        sociality_born_living: latestAssessment.sociality_born_living || "",
+        sociality_born_living: combineChildhoodDropdownFromApi(
+          latestAssessment.sociality_born_living,
+          latestAssessment.sociality_others
+        ),
         high_risk_behavior: latestAssessment.high_risk_behavior || "",
         impact_substance_movies: latestAssessment.impact_substance_movies || "",
-        abuse_history_types: latestAssessment.abuse_history_types || [],
+        abuse_history_types: Array.isArray(latestAssessment.abuse_history_types)
+          ? latestAssessment.abuse_history_types
+          : [],
         abuse_history_description:
-          latestAssessment.abuse_history_description || "",
+          latestAssessment.abuse_history_others ??
+          latestAssessment.abuse_history_description ??
+          "",
         education_status: latestAssessment.education_status || "",
         occupational_status: latestAssessment.occupational_status || "",
-        dropout_reason: latestAssessment.dropout_reason || "",
+        dropout_reason: combineChildhoodDropdownFromApi(
+          latestAssessment.dropout_reason,
+          latestAssessment.dropout_reason_others
+        ),
         study_work_details: latestAssessment.study_work_details || "",
         hobbies: latestAssessment.hobbies || "",
         extra_skills: latestAssessment.extra_skills || "",
@@ -873,18 +901,33 @@ function Childhood() {
     const payload = {
       user_id: ChildhoodEditData?.user_id || null,
       date_of_assessment: ChildhoodEditData?.date_of_assessment || null,
-      parenting_history: ChildhoodEditData?.parenting_history || "",
+      ...splitChildhoodDropdownForApi(
+        ChildhoodEditData?.parenting_history,
+        CHILDHOOD_PARENTING_OPTIONS,
+        "parenting_history",
+        "parenting_history_others"
+      ),
       family_dispute_childhood:
         ChildhoodEditData?.family_dispute_childhood || "",
-      sociality_born_living: ChildhoodEditData?.sociality_born_living || "",
+      ...splitChildhoodDropdownForApi(
+        ChildhoodEditData?.sociality_born_living,
+        CHILDHOOD_SOCIALITY_OPTIONS,
+        "sociality_born_living",
+        "sociality_others"
+      ),
       high_risk_behavior: ChildhoodEditData?.high_risk_behavior || "",
       impact_substance_movies: ChildhoodEditData?.impact_substance_movies || "",
-      abuse_history_types: ChildhoodEditData?.abuse_history_types || [], // ✅ array
-      abuse_history_description:
-        ChildhoodEditData?.abuse_history_description || "",
+      abuse_history_types: cleanAbuseTypesForApi(ChildhoodEditData?.abuse_history_types),
+      abuse_history_others:
+        String(ChildhoodEditData?.abuse_history_description || "").trim() || null,
       education_status: ChildhoodEditData?.education_status || "",
       occupational_status: ChildhoodEditData?.occupational_status || "",
-      dropout_reason: ChildhoodEditData?.dropout_reason || "",
+      ...splitChildhoodDropdownForApi(
+        ChildhoodEditData?.dropout_reason,
+        CHILDHOOD_DROPOUT_OPTIONS,
+        "dropout_reason",
+        "dropout_reason_others"
+      ),
       study_work_details: ChildhoodEditData?.study_work_details || "",
       hobbies: ChildhoodEditData?.hobbies || "",
       extra_skills: ChildhoodEditData?.extra_skills || "",
@@ -1012,23 +1055,31 @@ const handleChildhoodPreFill = async (prefillChildhoodID = null) => {
 
       date_of_assessment: new Date(), // Always default readmission to current date
 
-      childhood_history: latestAssessment.childhood_history || "",
-      birth_condition: latestAssessment.birth_condition || "",
-      parenting_history: latestAssessment.parenting_history || "",
-      any_conflict_between_parents:
-        latestAssessment.any_conflict_between_parents || "",
-      relationship_with_parents:
-        latestAssessment.relationship_with_parents || "",
+      parenting_history: combineChildhoodDropdownFromApi(
+        latestAssessment.parenting_history,
+        latestAssessment.parenting_history_others
+      ),
+      family_dispute_childhood: latestAssessment.family_dispute_childhood || "",
+      sociality_born_living: combineChildhoodDropdownFromApi(
+        latestAssessment.sociality_born_living,
+        latestAssessment.sociality_others
+      ),
       high_risk_behavior: latestAssessment.high_risk_behavior || "",
-      high_risk_behavior_impact:
-        latestAssessment.high_risk_behavior_impact || "",
-      has_anyone_abused_patient:
-        latestAssessment.has_anyone_abused_patient || "",
+      impact_substance_movies: latestAssessment.impact_substance_movies || "",
+      abuse_history_types: Array.isArray(latestAssessment.abuse_history_types)
+        ? latestAssessment.abuse_history_types
+        : [],
+      abuse_history_description:
+        latestAssessment.abuse_history_others ??
+        latestAssessment.abuse_history_description ??
+        "",
       education_status: latestAssessment.education_status || "",
-      educational_details: latestAssessment.educational_details || "",
       occupational_status: latestAssessment.occupational_status || "",
-      if_dropout_reason: latestAssessment.if_dropout_reason || "",
-      academic_work_details: latestAssessment.academic_work_details || "",
+      dropout_reason: combineChildhoodDropdownFromApi(
+        latestAssessment.dropout_reason,
+        latestAssessment.dropout_reason_others
+      ),
+      study_work_details: latestAssessment.study_work_details || "",
       hobbies: latestAssessment.hobbies || "",
       extra_skills: latestAssessment.extra_skills || "",
       achievement_life: latestAssessment.achievement_life || "",
@@ -1048,27 +1099,40 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
   e.preventDefault();
   setIsLoading(true);
 
+  const formattedDate = ChildhoodPrefillData?.date_of_assessment
+    ? new Date(ChildhoodPrefillData.date_of_assessment).toISOString().split("T")[0]
+    : "";
+
   const payload = {
-    user_id: selectedUser?.user_id || "",
-    branch_id: selectedBranch,
-    date_of_assessment: ChildhoodPrefillData.date_of_assessment || "",
-    childhood_history: ChildhoodPrefillData?.childhood_history || "",
-    birth_condition: ChildhoodPrefillData?.birth_condition || "",
-    parenting_history: ChildhoodPrefillData?.parenting_history || "",
-    any_conflict_between_parents:
-      ChildhoodPrefillData?.any_conflict_between_parents || "",
-    relationship_with_parents:
-      ChildhoodPrefillData?.relationship_with_parents || "",
+    user_id: selectedUser?.user_id || ChildhoodPrefillData?.user_id || "",
+    date_of_assessment: formattedDate,
+    ...splitChildhoodDropdownForApi(
+      ChildhoodPrefillData?.parenting_history,
+      CHILDHOOD_PARENTING_OPTIONS,
+      "parenting_history",
+      "parenting_history_others"
+    ),
+    family_dispute_childhood: ChildhoodPrefillData?.family_dispute_childhood || "",
+    ...splitChildhoodDropdownForApi(
+      ChildhoodPrefillData?.sociality_born_living,
+      CHILDHOOD_SOCIALITY_OPTIONS,
+      "sociality_born_living",
+      "sociality_others"
+    ),
     high_risk_behavior: ChildhoodPrefillData?.high_risk_behavior || "",
-    high_risk_behavior_impact:
-      ChildhoodPrefillData?.high_risk_behavior_impact || "",
-    has_anyone_abused_patient:
-      ChildhoodPrefillData?.has_anyone_abused_patient || "",
+    impact_substance_movies: ChildhoodPrefillData?.impact_substance_movies || "",
+    abuse_history_types: cleanAbuseTypesForApi(ChildhoodPrefillData?.abuse_history_types),
+    abuse_history_others:
+      String(ChildhoodPrefillData?.abuse_history_description || "").trim() || null,
     education_status: ChildhoodPrefillData?.education_status || "",
-    educational_details: ChildhoodPrefillData?.educational_details || "",
     occupational_status: ChildhoodPrefillData?.occupational_status || "",
-    if_dropout_reason: ChildhoodPrefillData?.if_dropout_reason || "",
-    academic_work_details: ChildhoodPrefillData?.academic_work_details || "",
+    ...splitChildhoodDropdownForApi(
+      ChildhoodPrefillData?.dropout_reason,
+      CHILDHOOD_DROPOUT_OPTIONS,
+      "dropout_reason",
+      "dropout_reason_others"
+    ),
+    study_work_details: ChildhoodPrefillData?.study_work_details || "",
     hobbies: ChildhoodPrefillData?.hobbies || "",
     extra_skills: ChildhoodPrefillData?.extra_skills || "",
     achievement_life: ChildhoodPrefillData?.achievement_life || "",
@@ -1244,6 +1308,31 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
     if (selectVal !== "Others") return selectVal || "";
     const raw = String(otherText || "");
     return raw ? `Others: ${raw}` : "Others";
+  };
+
+  const splitChildhoodDropdownForApi = (rawVal, options, mainKey, othersKey) => {
+    const { selectVal, otherText } = parseDropdownWithOthers(rawVal, options);
+    if (selectVal === "Others") {
+      const clean = String(otherText || "").trim();
+      return { [mainKey]: "Others", [othersKey]: clean || null };
+    }
+    return { [mainKey]: selectVal || "", [othersKey]: null };
+  };
+
+  const combineChildhoodDropdownFromApi = (mainVal, othersVal) => {
+    const main = String(mainVal || "").trim();
+    const oth = String(othersVal || "").trim();
+    if (/^Other(s)?$/i.test(main) && oth) return `Others: ${oth}`;
+    return main;
+  };
+
+  const cleanAbuseTypesForApi = (types) => {
+    const arr = Array.isArray(types)
+      ? types
+      : typeof types === "string" && types.trim()
+      ? types.split(",")
+      : [];
+    return Array.from(new Set(arr.map((s) => String(s || "").trim()).filter(Boolean)));
   };
 
   const renderDropdownWithOthersField = (name, currentVal, options, descPlaceholder, onChangeVal) => {
@@ -2138,7 +2227,10 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
                   <tr>
                     <th className="text-start p-3">{getTranslation("Parenting History/पालन-पोषण का इतिहास",lang)}</th>
                     <td className="border p-3">
-                      {viewChildhoodData.parenting_history}
+                      {combineChildhoodDropdownFromApi(
+                        viewChildhoodData.parenting_history,
+                        viewChildhoodData.parenting_history_others
+                      )}
                     </td>
                   </tr>
                   <tr>
@@ -2154,7 +2246,10 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
                       {getTranslation("Sociality (Born & Living)/सामाजिकता (जन्म और जीवन)",lang)}
                     </th>
                     <td className="border p-3">
-                      {viewChildhoodData.sociality_born_living}
+                      {combineChildhoodDropdownFromApi(
+                        viewChildhoodData.sociality_born_living,
+                        viewChildhoodData.sociality_others
+                      )}
                     </td>
                   </tr>
                   <tr>
@@ -2171,10 +2266,19 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
                   </tr>
                   <tr>
                     <th className="text-start p-3">
-                     {getTranslation("Abuse History Description/दुर्व्यवहार इतिहास विवरण",lang)}
+                     {getTranslation("Abuse History / दुर्व्यवहार इतिहास",lang)}
                     </th>
                     <td className="border p-3">
-                      {viewChildhoodData.abuse_history_description}
+                      {[
+                        Array.isArray(viewChildhoodData.abuse_history_types)
+                          ? viewChildhoodData.abuse_history_types.join(", ")
+                          : viewChildhoodData.abuse_history_types || "",
+                        viewChildhoodData.abuse_history_others ??
+                          viewChildhoodData.abuse_history_description ??
+                          "",
+                      ]
+                        .filter(Boolean)
+                        .join(" — ")}
                     </td>
                   </tr>
                   <tr>
@@ -2192,7 +2296,10 @@ const SubmitChildhoodReadmissonFormHandler = async (e) => {
                   <tr>
                     <th className="text-start p-3">{getTranslation("Dropout Reason/ड्रॉपआउट का कारण",lang)}</th>
                     <td className="border p-3">
-                      {viewChildhoodData.dropout_reason}
+                      {combineChildhoodDropdownFromApi(
+                        viewChildhoodData.dropout_reason,
+                        viewChildhoodData.dropout_reason_others
+                      )}
                     </td>
                   </tr>
                   <tr>

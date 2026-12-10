@@ -98,42 +98,42 @@ const silentBehaviorOptions = [
 ];
 
 const questions = [
-  { en: "Do ever use Substance alone? / क्या अकेले मादक पदार्थ उपयोग करते हैं?" },
-  { en: "Moody personality? / मूडी व्यक्तित्व?" },
-  { en: "Always worried? / हमेशा चिंतित रहते हैं?" },
-  { en: "Always Sad? / हमेशा उदास रहते हैं?" },
-  { en: "Lack of confidence? / आत्मविश्वास की कमी?" },
-  { en: "Stubborn nature? / जिद्दी स्वभाव?" },
-  { en: "Instant and too much aggressive? / तत्काल और बहुत अधिक आक्रामक?" },
-  { en: "Uses Slang language? (Bad words) / अपशब्दों का प्रयोग करता है? (बुरे शब्द)" },
-  { en: "Disrespects parents? (does not agree to anything) / माता-पिता का अनादर करता है?" },
-  { en: "Vandalizes the house? / घर में तोड़फोड़ करते हैं?" },
-  { en: "Does fight at home? (with mother, father, wife, children, brother, sister) / क्या घर पर झगड़ते हैं? (मातापिता, पत्नीबच्चों, भाईबहन के साथ)" },
-  { en: "Tells lies? / क्या झूठ बोलते हैं ?" },
-  { en: "Is it too expensive? (not value money) / क्या बहुत खर्चीले हैं? (पैसे की कीमत नहीं)" },
-  { en: "Steals Theft? / क्या चोरी की है?" },
-  { en: "Borrows? / क्या उधार लिया है?" },
-  { en: "Do gambles/speculate? / क्या जुआ खेलते हैं / सट्टा खेलते हैं?" },
-  { en: "Did you Bluff the people? / क्या लोगों को झांसा (ब्लफ) दिया?" },
-  { en: "Admit mistakes? / क्या अपनी गलती स्वीकार करते हैं?" },
-  { en: "There is no sense of responsibility? / क्या जिम्मेदारी का कोई अहसास नहीं है?" },
-  { en: "Do Compassion and sympathy for anyone? / किसी के प्रति दया और सहानुभूति है?" },
-  { en: "Are lazy/slacker/careless? / क्या आप आलसी/सुस्त/लापरवाह हैं?" },
-  { en: "Do negative thoughts about others? / क्या दूसरों के बारे में नकारात्मक विचार रखते हैं?" },
-  { en: "Is of criminal nature? / क्या आपराधिक प्रवृत्ति के हैं?" },
-  { en: "Substance affected sexual relation? / मादक पदार्थ से आपके यौन संबंधों पर असर पड़ा है?" },
-  { en: "Can you get nervous & anxiety without getting Substance ? / क्या आपको बिना मादक पदार्थ लेने घबराहट, चिड़चिड़ाहट और चिंता होती हैं?" },
-  { en: "Do you feel that you better concentrate on work after using substance? / क्या आपको लगता है कि पदार्थ लेने के बाद आप काम पर बेहतर ध्यान केंद्रित करते हैं?" },
-  { en: "Do you believe that you better feel feelings after using substance? / क्या आप मानते हैं कि मादक पदार्थ लेने के बाद आप बेहतर भावनाओं को महसूस करते हैं?" },
-  { en: "Do you put the purchase of Substance ahead of your financial Responsibility? / क्या आप मादक पदार्थ की खरीद को अपनी वित्तीय जिम्मेदारियों से आगे रखते हैं?" },
-  { en: "Have you ever felt defensive, guilty, or ashamed about your substance abuse? / क्या आपने कभी अपने मादक पदार्थ उपयोग के बारे में रक्षात्मक, दोषी या शर्म महसूस की है?" },
-  { en: "Do you avoid type of people or places? who dislike your Substance addiction. / क्या ऐसे लोगों या स्थानों से बचते हैं जो आपकी मादक पदार्थ लत को नापसंद करते हैं?" },
-  { en: "Do Substance abuse making life sad? / क्या मादक पदार्थों के सेवन से जीवन उदास हो रहा है?" },
-  { en: "Did Substance abuse problems in sleeping and eating? / क्या मादक पदार्थ के सेवन से सोने और खाने में समस्या होती है?" },
-  { en: "Did tried to stop or control using Substance abuse? / क्या मादक पदार्थ उपयोग को रोकने या नियंत्रित करने का प्रयास किया?" },
-  { en: "Knowing bad result did you abuse Substance ? / क्या बुरे परिणाम जानते हुए भी आपने मादक पदार्थ का प्रयोग किया?" },
-  { en: "Ever talked about or tried suicide? / क्या कभी आत्महत्या की बात की या कोशिश की?" },
-  { en: "Do ever think that you're Substance dependent? / क्या आपको कभी लगता है कि आप मादक पदार्थ पर निर्भर हैं?" },
+  { key: "uses_alone", en: "Do ever use Substance alone? / क्या अकेले मादक पदार्थ उपयोग करते हैं?" },
+  { key: "moody", en: "Moody personality? / मूडी व्यक्तित्व?" },
+  { key: "always_worried", en: "Always worried? / हमेशा चिंतित रहते हैं?" },
+  { key: "always_sad", en: "Always Sad? / हमेशा उदास रहते हैं?" },
+  { key: "lack_of_confidence", en: "Lack of confidence? / आत्मविश्वास की कमी?" },
+  { key: "stubborn_nature", en: "Stubborn nature? / जिद्दी स्वभाव?" },
+  { key: "instant_aggressive", en: "Instant and too much aggressive? / तत्काल और बहुत अधिक आक्रामक?" },
+  { key: "uses_slang_language", en: "Uses Slang language? (Bad words) / अपशब्दों का प्रयोग करता है? (बुरे शब्द)" },
+  { key: "disrespects_parents", en: "Disrespects parents? (does not agree to anything) / माता-पिता का अनादर करता है?" },
+  { key: "vandalizes_house", en: "Vandalizes the house? / घर में तोड़फोड़ करते हैं?" },
+  { key: "fights_at_home", en: "Does fight at home? (with mother, father, wife, children, brother, sister) / क्या घर पर झगड़ते हैं? (मातापिता, पत्नीबच्चों, भाईबहन के साथ)" },
+  { key: "tells_lies", en: "Tells lies? / क्या झूठ बोलते हैं ?" },
+  { key: "too_expensive", en: "Is it too expensive? (not value money) / क्या बहुत खर्चीले हैं? (पैसे की कीमत नहीं)" },
+  { key: "steals_theft", en: "Steals Theft? / क्या चोरी की है?" },
+  { key: "borrows_money", en: "Borrows? / क्या उधार लिया है?" },
+  { key: "gambles_speculates", en: "Do gambles/speculate? / क्या जुआ खेलते हैं / सट्टा खेलते हैं?" },
+  { key: "bluffs_people", en: "Did you Bluff the people? / क्या लोगों को झांसा (ब्लफ) दिया?" },
+  { key: "admits_mistakes", en: "Admit mistakes? / क्या अपनी गलती स्वीकार करते हैं?" },
+  { key: "sense_of_responsibility", en: "There is no sense of responsibility? / क्या जिम्मेदारी का कोई अहसास नहीं है?" },
+  { key: "compassion_sympathy", en: "Do Compassion and sympathy for anyone? / किसी के प्रति दया और सहानुभूति है?" },
+  { key: "lazy_careless", en: "Are lazy/slacker/careless? / क्या आप आलसी/सुस्त/लापरवाह हैं?" },
+  { key: "negative_thoughts_others", en: "Do negative thoughts about others? / क्या दूसरों के बारे में नकारात्मक विचार रखते हैं?" },
+  { key: "criminal_nature", en: "Is of criminal nature? / क्या आपराधिक प्रवृत्ति के हैं?" },
+  { key: "substance_affected_sexual_relation", en: "Substance affected sexual relation? / मादक पदार्थ से आपके यौन संबंधों पर असर पड़ा है?" },
+  { key: "nervous_anxiety_without_substance", en: "Can you get nervous & anxiety without getting Substance ? / क्या आपको बिना मादक पदार्थ लेने घबराहट, चिड़चिड़ाहट और चिंता होती हैं?" },
+  { key: "concentrate_work_after_substance", en: "Do you feel that you better concentrate on work after using substance? / क्या आपको लगता है कि पदार्थ लेने के बाद आप काम पर बेहतर ध्यान केंद्रित करते हैं?" },
+  { key: "better_feelings_after_substance", en: "Do you believe that you better feel feelings after using substance? / क्या आप मानते हैं कि मादक पदार्थ लेने के बाद आप बेहतर भावनाओं को महसूस करते हैं?" },
+  { key: "financial_responsibility_ahead", en: "Do you put the purchase of Substance ahead of your financial Responsibility? / क्या आप मादक पदार्थ की खरीद को अपनी वित्तीय जिम्मेदारियों से आगे रखते हैं?" },
+  { key: "guilty_ashamed_substance_abuse", en: "Have you ever felt defensive, guilty, or ashamed about your substance abuse? / क्या आपने कभी अपने मादक पदार्थ उपयोग के बारे में रक्षात्मक, दोषी या शर्म महसूस की है?" },
+  { key: "avoid_people_places", en: "Do you avoid type of people or places? who dislike your Substance addiction. / क्या ऐसे लोगों या स्थानों से बचते हैं जो आपकी मादक पदार्थ लत को नापसंद करते हैं?" },
+  { key: "substance_making_life_sad", en: "Do Substance abuse making life sad? / क्या मादक पदार्थों के सेवन से जीवन उदास हो रहा है?" },
+  { key: "sleeping_eating_problems", en: "Did Substance abuse problems in sleeping and eating? / क्या मादक पदार्थ के सेवन से सोने और खाने में समस्या होती है?" },
+  { key: "stop_control_substance_abuse", en: "Did tried to stop or control using Substance abuse? / क्या मादक पदार्थ उपयोग को रोकने या नियंत्रित करने का प्रयास किया?" },
+  { key: "bad_result_abuse_substance", en: "Knowing bad result did you abuse Substance ? / क्या बुरे परिणाम जानते हुए भी आपने मादक पदार्थ का प्रयोग किया?" },
+  { key: "talked_tried_suicide", en: "Ever talked about or tried suicide? / क्या कभी आत्महत्या की बात की या कोशिश की?" },
+  { key: "substance_dependent_think", en: "Do ever think that you're Substance dependent? / क्या आपको कभी लगता है कि आप मादक पदार्थ पर निर्भर हैं?" },
 ];
 
 
@@ -855,20 +855,7 @@ const viewPBFormData = async (pbID) => {
 };
 // ✅ View PB handler end
 
-// ✅ Edit Patient Behavior form data handler start
-const questions = [
-  { key: "uses_alone", en: "Do you use substance alone? / क्या आप अकेले मादक पदार्थ का सेवन करते हैं?" },
-  { key: "moody", en: "Moody personality? / क्या आप मिज़ाजी स्वभाव के हैं?" },
-  { key: "always_worried", en: "Always worried? / क्या आप हमेशा चिंतित रहते हैं?" },
-  { key: "always_sad", en: "Always sad? / क्या आप हमेशा उदास रहते हैं?" },
-  { key: "lack_of_confidence", en: "Lack of confidence? / क्या आत्मविश्वास की कमी है?" },
-  { key: "stubborn_nature", en: "Stubborn nature? / क्या जिद्दी स्वभाव है?" },
-  { key: "aggressive", en: "Instant and too much aggressive? / क्या आप तुरंत और अत्यधिक आक्रामक हो जाते हैं?" },
-  { key: "slang_language", en: "Uses slang language? (Bad words) / क्या आप गाली-गलौज करते हैं?" },
-  { key: "disrespects_parents", en: "Disrespects parents? / क्या आप माता-पिता का अनादर करते हैं?" },
-  { key: "vandalizes_house", en: "Vandalizes the house? / क्या आप घर का नुकसान करते हैं?" },
-  { key: "fights_at_home", en: "Does fight at home? (with mother, wife, children, brother, sister) / क्या आप घर पर झगड़ा करते हैं? (माता, पत्नी, बच्चे, भाई, बहन के साथ)" }
-];
+// ✅ Edit Patient Behavior form data handler start (uses top-level 36-question list)
 
 const [PBEditData, setPBEditData] = useState(null);
 const [PBEditModal, setPBEditModal] = useState(false);
@@ -1838,9 +1825,9 @@ const handlePBReadmissionFormSubmit = async (e) => {
               </div>
             </fieldset>
 
-            <div className="container mt-4">
+            <div className="container mt-4 mb-4">
               <h5 className="mt-4 mb-3">
-                {getTranslation("Patient's Mental Stage of Patient as per Interviewer (Tick on orrect) / साक्षात्कारकर्ता के अनुसार रोगी की मानसिक अवस्था (सही पर टिक करें)",lang)}
+                {getTranslation("Patient's Mental Stage as per Interviewer (Tick on correct) / साक्षात्कारकर्ता के अनुसार रोगी की मानसिक अवस्था (सही पर टिक करें)",lang)}
               </h5>
               <table className="table table-bordered text-center">
                 <thead className="table-light">
@@ -1887,11 +1874,12 @@ const handlePBReadmissionFormSubmit = async (e) => {
               </table>
             </div>
 
-            <div className="table-responsive mb-4">
+            <div className="table-responsive mt-4 mb-4">
               <table className="table table-bordered align-middle">
                 <thead className="table-light">
                   <tr>
-                    <th style={{ width: "70%" }}>
+                    <th style={{ width: "6%" }}>S.</th>
+                    <th style={{ width: "64%" }}>
                       {getTranslation("Patient behavior (According to him) / रोगी का व्यवहार (उनके अनुसार)",lang)}
                     </th>
                     <th className="text-center" style={{ width: "30%" }}>
@@ -1901,26 +1889,25 @@ const handlePBReadmissionFormSubmit = async (e) => {
                 </thead>
                 <tbody>
                   {questions.map((q, index) => (
-                    <tr key={index}>
+                    <tr key={q.key || index}>
+                      <td>{index + 1}</td>
                       <td>
                         <strong>{getTranslation(q.en,lang)}</strong>
-                        <br />
-                        <span className="text-muted">{q.hi}</span>
                       </td>
                       <td className="text-center d-flex gap-4 justify-content-center">
                         <div className="form-check form-check-inline">
                           <input
                             className="form-check-input radio_animated"
                             type="radio"
-                            name={`q${index}`}
-                            id={`q${index}Yes`}
+                            name={`q${index + 1}`}
+                            id={`q${index + 1}Yes`}
                             value="Yes"
-                            checked={formData.questions[index] === "Yes"}
-                            onChange={() => handleQuestionChange(index, "Yes")}
+                            checked={formData.questions[index + 1] === "Yes"}
+                            onChange={() => handleQuestionChange(index + 1, "Yes")}
                           />
                           <label
                             className="form-check-label"
-                            htmlFor={`q${index}Yes`}
+                            htmlFor={`q${index + 1}Yes`}
                           >
                            {getTranslation("Yes / हां",lang)}
                           </label>
@@ -1929,15 +1916,15 @@ const handlePBReadmissionFormSubmit = async (e) => {
                           <input
                             className="form-check-input radio_animated"
                             type="radio"
-                            name={`q${index}`}
-                            id={`q${index}No`}
+                            name={`q${index + 1}`}
+                            id={`q${index + 1}No`}
                             value="No"
-                            checked={formData.questions[index] === "No"}
-                            onChange={() => handleQuestionChange(index, "No")}
+                            checked={formData.questions[index + 1] === "No"}
+                            onChange={() => handleQuestionChange(index + 1, "No")}
                           />
                           <label
                             className="form-check-label"
-                            htmlFor={`q${index}No`}
+                            htmlFor={`q${index + 1}No`}
                           >
                             {getTranslation("No / नहीं",lang)}
                           </label>

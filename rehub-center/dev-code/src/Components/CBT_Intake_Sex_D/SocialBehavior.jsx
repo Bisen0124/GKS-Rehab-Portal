@@ -588,13 +588,20 @@ function SocialBehavior() {
         ? formData.dateOfAssessment.toISOString().split("T")[0]
         : null,
 
-      // ✅ Map fields correctly
-      social_behavior: formData.social_behavior || "",
-      with_whom_spend_time: formData.with_whom_spend_time || "",
-      how_many_friends: formData.how_many_friends || "",
-      their_social_status: formData.their_social_status || "",
-      substance_dependent_friends_count:
-        formData.substance_dependent_friends_count || "",
+      // ✅ Map fields per GKS 20261207 spec
+      ...splitSBDropdownForApi(
+        formData.social_behavior,
+        SB_SOCIAL_BEHAVIOR_OPTIONS,
+        "social_behavior",
+        "social_behavior_others"
+      ),
+      ...splitSBDropdownForApi(
+        formData.with_whom_spend_time,
+        SB_FREE_TIME_OPTIONS,
+        "with_whom_spend_time",
+        "with_whom_spend_time_others"
+      ),
+      friends_and_status: String(formData.how_many_friends || "").trim() || null,
       well_wisher_person: formData.well_wisher_person || "",
     };
 
@@ -776,12 +783,18 @@ const handleSocialBehaviorEdit = async (editID = null) => {
         : "",
 
       // 🔑 Social Behavior specific fields
-      social_behavior: latestAssessment.social_behavior,
-      with_whom_spend_time: latestAssessment.with_whom_spend_time,
-      how_many_friends: latestAssessment.how_many_friends,
-      their_social_status: latestAssessment.their_social_status,
-      substance_dependent_friends_count:
-        latestAssessment.substance_dependent_friends_count,
+      social_behavior: combineSBDropdownFromApi(
+        latestAssessment.social_behavior,
+        latestAssessment.social_behavior_others
+      ),
+      with_whom_spend_time: combineSBDropdownFromApi(
+        latestAssessment.with_whom_spend_time,
+        latestAssessment.with_whom_spend_time_others
+      ),
+      how_many_friends:
+        latestAssessment.friends_and_status ??
+        latestAssessment.how_many_friends ??
+        "",
       well_wisher_person: latestAssessment.well_wisher_person,
 
       // Meta
@@ -833,12 +846,19 @@ const handleSocialBehaviorUpdate = async () => {
           .toISOString()
           .split("T")[0] // ensure YYYY-MM-DD format
       : null,
-    social_behavior: socialBehaviorEditData?.social_behavior || "",
-    with_whom_spend_time: socialBehaviorEditData?.with_whom_spend_time || "",
-    how_many_friends: socialBehaviorEditData?.how_many_friends || "",
-    their_social_status: socialBehaviorEditData?.their_social_status || "",
-    substance_dependent_friends_count:
-      socialBehaviorEditData?.substance_dependent_friends_count || "",
+    ...splitSBDropdownForApi(
+      socialBehaviorEditData?.social_behavior,
+      SB_SOCIAL_BEHAVIOR_OPTIONS,
+      "social_behavior",
+      "social_behavior_others"
+    ),
+    ...splitSBDropdownForApi(
+      socialBehaviorEditData?.with_whom_spend_time,
+      SB_FREE_TIME_OPTIONS,
+      "with_whom_spend_time",
+      "with_whom_spend_time_others"
+    ),
+    friends_and_status: String(socialBehaviorEditData?.how_many_friends || "").trim() || null,
     well_wisher_person: socialBehaviorEditData?.well_wisher_person || "",
   };
 
@@ -961,11 +981,18 @@ const handleSBPreFill = async (prefillSBID = null) => {
 
       date_of_assessment: new Date(), // Always default readmission to current date
 
-      spend_free_time: latestAssessment.spend_free_time || "",
-      friends_count: latestAssessment.friends_count || "",
-      their_social_status: latestAssessment.their_social_status || "",
-      substance_dependent_friends_count:
-        latestAssessment.substance_dependent_friends_count || "",
+      social_behavior: combineSBDropdownFromApi(
+        latestAssessment.social_behavior,
+        latestAssessment.social_behavior_others
+      ),
+      with_whom_spend_time: combineSBDropdownFromApi(
+        latestAssessment.with_whom_spend_time,
+        latestAssessment.with_whom_spend_time_others
+      ),
+      how_many_friends:
+        latestAssessment.friends_and_status ??
+        latestAssessment.how_many_friends ??
+        "",
       well_wisher_person: latestAssessment.well_wisher_person || "",
     });
 
@@ -981,15 +1008,26 @@ const SubmitSocialReadmissionFormHandler = async (e) => {
   e.preventDefault();
   setIsLoading(true);
 
+  const formattedDate = SBPrefillData?.date_of_assessment
+    ? new Date(SBPrefillData.date_of_assessment).toISOString().split("T")[0]
+    : "";
+
   const payload = {
-    user_id: selectedUser?.user_id || "",
-    branch_id: selectedBranch,
-    date_of_assessment: SBPrefillData.date_of_assessment || "",
-    spend_free_time: SBPrefillData?.spend_free_time || "",
-    friends_count: SBPrefillData?.friends_count || "",
-    their_social_status: SBPrefillData?.their_social_status || "",
-    substance_dependent_friends_count:
-      SBPrefillData?.substance_dependent_friends_count || "",
+    user_id: selectedUser?.user_id || SBPrefillData?.user_id || "",
+    date_of_assessment: formattedDate,
+    ...splitSBDropdownForApi(
+      SBPrefillData?.social_behavior,
+      SB_SOCIAL_BEHAVIOR_OPTIONS,
+      "social_behavior",
+      "social_behavior_others"
+    ),
+    ...splitSBDropdownForApi(
+      SBPrefillData?.with_whom_spend_time,
+      SB_FREE_TIME_OPTIONS,
+      "with_whom_spend_time",
+      "with_whom_spend_time_others"
+    ),
+    friends_and_status: String(SBPrefillData?.how_many_friends || "").trim() || null,
     well_wisher_person: SBPrefillData?.well_wisher_person || "",
   };
 
@@ -1134,6 +1172,22 @@ const SubmitSocialReadmissionFormHandler = async (e) => {
     if (selectVal !== "Others") return selectVal || "";
     const raw = String(otherText || "");
     return raw ? `Others: ${raw}` : "Others";
+  };
+
+  const splitSBDropdownForApi = (rawVal, options, mainKey, othersKey) => {
+    const { selectVal, otherText } = parseSBDropdownWithOthers(rawVal, options);
+    if (selectVal === "Others") {
+      const clean = String(otherText || "").trim();
+      return { [mainKey]: "Others", [othersKey]: clean || null };
+    }
+    return { [mainKey]: selectVal || "", [othersKey]: null };
+  };
+
+  const combineSBDropdownFromApi = (mainVal, othersVal) => {
+    const main = String(mainVal || "").trim();
+    const oth = String(othersVal || "").trim();
+    if (/^Other(s)?$/i.test(main) && oth) return `Others: ${oth}`;
+    return main;
   };
 
   const renderSBDropdownWithOthers = (name, currentVal, options, descPlaceholder, onChangeVal) => {
@@ -1556,24 +1610,26 @@ const SubmitSocialReadmissionFormHandler = async (e) => {
             </tr>
             <tr>
               <th className="text-start p-3">{getTranslation("Social Behavior/सामाजिक व्यवहार",lang)}</th>
-              <td className="border p-3">{viewSocailData.social_behavior}</td>
+              <td className="border p-3">
+                {combineSBDropdownFromApi(
+                  viewSocailData.social_behavior,
+                  viewSocailData.social_behavior_others
+                )}
+              </td>
             </tr>
             <tr>
               <th className="text-start p-3">{getTranslation("With Whom Spend Free Time/किसके साथ खाली समय बिताएँ",lang)}</th>
-              <td className="border p-3">{viewSocailData.with_whom_spend_time}</td>
-            </tr>
-            <tr>
-              <th className="text-start p-3">{getTranslation("How Many Friends/कितने दोस्त",lang)}</th>
-              <td className="border p-3">{viewSocailData.how_many_friends}</td>
-            </tr>
-            <tr>
-              <th className="text-start p-3">{getTranslation("Friends’ Social Status/दोस्तों की सामाजिक स्थिति",lang)}</th>
-              <td className="border p-3">{viewSocailData.their_social_status}</td>
-            </tr>
-            <tr>
-              <th className="text-start p-3">{getTranslation("Substance Dependent Friends/पदार्थ पर निर्भर मित्र",lang)}</th>
               <td className="border p-3">
-                {viewSocailData.substance_dependent_friends_count}
+                {combineSBDropdownFromApi(
+                  viewSocailData.with_whom_spend_time,
+                  viewSocailData.with_whom_spend_time_others
+                )}
+              </td>
+            </tr>
+            <tr>
+              <th className="text-start p-3">{getTranslation(MERGED_FRIENDS_LABEL, lang)}</th>
+              <td className="border p-3">
+                {viewSocailData.friends_and_status ?? viewSocailData.how_many_friends ?? ""}
               </td>
             </tr>
             <tr>
