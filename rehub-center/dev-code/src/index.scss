@@ -490,12 +490,20 @@ input[type="radio"],
 
   &::before {
     content: "" !important;
-    width: 8px !important;
-    height: 8px !important;
+    position: static !important;
+    top: auto !important;
+    left: auto !important;
+    width: 9px !important;
+    height: 9px !important;
     border-radius: 50% !important;
     transform: scale(0) !important;
     transition: 120ms transform ease-in-out !important;
     background-color: #24695c !important;
+  }
+
+  &::after {
+    content: none !important;
+    display: none !important;
   }
 
   &:hover {

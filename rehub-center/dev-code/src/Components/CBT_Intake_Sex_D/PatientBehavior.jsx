@@ -145,6 +145,7 @@ function PatientBehavior() {
 
   //Branches selection
   const { selectedBranch } = useBranch();
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [viewUserDetailsModal, setViewUserDetailsModal] = useState(false);
   const [selectedViewUserId, setSelectedViewUserId] = useState(null);
 
@@ -420,7 +421,7 @@ function PatientBehavior() {
         console.error("Error fetching IPB entries:", error);
         setstillLoading(true);
       });
-  }, [selectedBranch]);
+  }, [selectedBranch, refreshTrigger]);
   
 
   const tableColumnsFDAList = [
@@ -733,8 +734,8 @@ const handlePBFormSubmit = async (e) => {
     talked_tried_suicide: formData.questions[35] || "No",
     substance_dependent_think: formData.questions[36] || "No",
   
-    // ✅ Footer fields
-    consent: formData.consent || "No",
+    // ✅ Footer fields (backend requires consent="Yes" when prepared_by is sent)
+    consent: formData.consent === "Yes" || Boolean(String(formData.prepared_by || "").trim()) ? "Yes" : "No",
     prepared_by: formData.prepared_by || "",
     signature: formData.signature || "",
   };
@@ -778,7 +779,10 @@ const handlePBFormSubmit = async (e) => {
       icon: "success",
       title: getTranslation("Patient Behavior Created Successfully/रोगी व्यवहार सफलतापूर्वक बनाया गया",lang),
       text: getTranslation("The Patient Behavior assessment was submitted successfully./रोगी व्यवहार मूल्यांकन सफलतापूर्वक प्रस्तुत किया गया।",lang),
-    }).then(() => setIsPatientBehaviourModalOpen(false));
+    }).then(() => {
+      setRefreshTrigger((prev) => prev + 1);
+      setIsPatientBehaviourModalOpen(false);
+    });
 
     console.log("✅ PB Data:", data);
   } catch (err) {
@@ -1065,7 +1069,10 @@ const handlePBUpdate = async () => {
     substance_dependent_think: PBEditData?.substance_dependent_think || "No",
 
     // ✅ Footer fields
-    consent: PBEditData?.consent || "No",
+    consent:
+      PBEditData?.consent === "Yes" || Boolean(String(PBEditData?.prepared_by || "").trim())
+        ? "Yes"
+        : "No",
     prepared_by: PBEditData?.prepared_by || "",
     signature: PBEditData?.signature || "",
   };
@@ -2122,33 +2129,17 @@ const handlePBReadmissionFormSubmit = async (e) => {
               </td>
             </tr>
 
-            {/* Yes/No fields */}
-            <tr>
-              <th className="text-start p-3">{getTranslation("Uses Alone/अकेले उपयोग",lang)}</th>
-              <td className="border p-3">{viewPBData.uses_alone}</td>
-            </tr>
-            <tr>
-              <th className="text-start p-3">{getTranslation("Moody/तुनकमिज़ाज",lang)}</th>
-              <td className="border p-3">{viewPBData.moody}</td>
-            </tr>
-            <tr>
-              <th className="text-start p-3">{getTranslation("Always Worried/हमेशा चिंतित",lang)}</th>
-              <td className="border p-3">{viewPBData.always_worried}</td>
-            </tr>
-            <tr>
-              <th className="text-start p-3">{getTranslation("Always Sad/हमेशा उदास",lang)}</th>
-              <td className="border p-3">{viewPBData.always_sad}</td>
-            </tr>
-            <tr>
-              <th className="text-start p-3">{getTranslation("Lack of Confidence/आत्मविश्वास की कमी",lang)}</th>
-              <td className="border p-3">{viewPBData.lack_of_confidence}</td>
-            </tr>
-
-            {/* Add all remaining Yes/No boolean style fields */}
-            <tr>
-              <th className="text-start p-3">{getTranslation("Substance Dependent Think/पदार्थ पर निर्भर सोच",lang)}</th>
-              <td className="border p-3">{viewPBData.substance_dependent_think}</td>
-            </tr>
+            {/* All 36 Yes/No Patient Behavior Questions */}
+            {questions.map((q, idx) => (
+              <tr key={q.key || idx}>
+                <th className="text-start p-3">
+                  {idx + 1}. {getTranslation(q.en, lang)}
+                </th>
+                <td className="border p-3">
+                  {viewPBData[q.key] || "No"}
+                </td>
+              </tr>
+            ))}
             <tr>
               <th className="text-start p-3">{getTranslation("Consent/सहमति",lang)}</th>
               <td className="border p-3">{viewPBData.consent}</td>
@@ -2465,7 +2456,8 @@ const handlePBReadmissionFormSubmit = async (e) => {
   <table className="table table-bordered align-middle">
     <thead className="table-light">
       <tr>
-        <th style={{ width: "70%" }}>
+        <th style={{ width: "6%" }}>S.</th>
+        <th style={{ width: "64%" }}>
           {getTranslation("Patient behavior (According to him) / रोगी का व्यवहार (उनके अनुसार)",lang)}
         </th>
         <th className="text-center" style={{ width: "30%" }}>
@@ -2475,11 +2467,10 @@ const handlePBReadmissionFormSubmit = async (e) => {
     </thead>
     <tbody>
     {questions.map((q, index) => (
-  <tr key={index}>
+  <tr key={q.key || index}>
+    <td>{index + 1}</td>
     <td>
     <strong>{getTranslation(q.en,lang)}</strong>
-      <br />
-      <span className="text-muted">{q.hi}</span>
     </td>
     <td className="text-center d-flex gap-4 justify-content-center">
       {/* ✅ Yes Option */}
@@ -2876,7 +2867,8 @@ const handlePBReadmissionFormSubmit = async (e) => {
         <table className="table table-bordered align-middle">
           <thead className="table-light">
             <tr>
-              <th style={{ width: "70%" }}>
+              <th style={{ width: "6%" }}>S.</th>
+              <th style={{ width: "64%" }}>
                 {getTranslation("Patient behavior (According to him) / रोगी का व्यवहार (उनके अनुसार)",lang)}
               </th>
               <th className="text-center" style={{ width: "30%" }}>
@@ -2886,11 +2878,10 @@ const handlePBReadmissionFormSubmit = async (e) => {
           </thead>
           <tbody>
             {questions.map((q, index) => (
-              <tr key={index}>
+              <tr key={q.key || index}>
+                <td>{index + 1}</td>
                 <td>
-                <strong>{getTranslation(q.en,lang)}</strong>
-                  <br />
-                  <span className="text-muted">{q.hi}</span>
+                  <strong>{getTranslation(q.en,lang)}</strong>
                 </td>
                 <td className="text-center d-flex gap-4 justify-content-center">
                   {/* ✅ Yes Option */}

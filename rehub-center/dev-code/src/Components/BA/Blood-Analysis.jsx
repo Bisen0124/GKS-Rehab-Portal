@@ -68,6 +68,7 @@ import ModalLoading from "../Common/ModalLoading";
 import PatientViewHeader from "../Common/PatientViewHeader";
 import TableExportButtons from "../Common/TableExportButtons";
 import { filterPendingTopTableRows } from "../../utils/tableFilterHelper";
+import PatientWeeklyProgressTab from "./PatientWeeklyProgressTab";
 import { SaveDraftButton, DraftNoticeBanner } from "../Common/SaveDraftButton";
 import { loadDraft, clearDraft, safeDate } from "../../utils/formDraftManager";
 import { printElementAsPdf, downloadElementAsPdf } from "../../utils/pdfPrintHelper";
@@ -184,13 +185,16 @@ const BloodAnalysis = () => {
     const [isObservationModalOpen, setIsObservationModalOpen] = useState(false);
     const [selectedPatientForObservation, setSelectedPatientForObservation] = useState(null);
     const [observationFormData, setObservationFormData] = useState({
+      vitals_id: null,
       date_of_observation: new Date(),
       weight: "",
       spo2: "",
       blood_pressure: "",
+      sugar: "",
       pulse_rate: "",
       remarks: "",
     });
+    const [vitalsHistoryList, setVitalsHistoryList] = useState([]);
     const [viewObservationModalOpen, setViewObservationModalOpen] = useState(false);
     const [selectedObservationForView, setSelectedObservationForView] = useState(null);
     const [obsDraftTimestamp, setObsDraftTimestamp] = useState(null);
@@ -898,6 +902,22 @@ const BloodAnalysis = () => {
         },
       },
       {
+        name: `${getTranslation('Next Follow-Up Date / अगली फॉलो-अप तिथि', lang)}`,
+        selector: (row) => row.follow_up_date || "",
+        sortable: true,
+        center: true,
+        cell: (row) => {
+          if (!row.follow_up_date) return <span className="text-muted">—</span>;
+          const d = new Date(row.follow_up_date);
+          if (isNaN(d.getTime())) return <span>{row.follow_up_date}</span>;
+          return (
+            <Badge color="light" className="text-dark border px-2 py-1">
+              {d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
+            </Badge>
+          );
+        },
+      },
+      {
         name: `${getTranslation('Action/क्रिया' , lang)}`,
         center: true,
         cell: (row) => (
@@ -1446,6 +1466,52 @@ const BloodAnalysis = () => {
     ];
 
     // Open Patient Observation Modal (Screenshot 5: W, SPO2, BP)
+    // Fetch Daily Vitals weekly sheet from backend (/api/daily-vitals/weekly-sheet)
+    const fetchDailyVitalsSheet = async () => {
+      if (!selectedBranch) return;
+      try {
+        const token = localStorage.getItem("Authorization");
+        const res = await fetch(
+          `https://gks-yjdc.onrender.com/api/daily-vitals/weekly-sheet?branch_id=${selectedBranch}&limit=100`,
+          {
+            method: "GET",
+            headers: { "Content-Type": "application/json", Authorization: `${token}` },
+          }
+        );
+        if (!res.ok) return;
+        const json = await res.json().catch(() => null);
+        const rows = Array.isArray(json?.data) ? json.data : [];
+        const map = {};
+        rows.forEach((item) => {
+          const uid = item.user_id || item.id;
+          if (!uid) return;
+          if (item.vital_date || item.weight != null || item.bp || item.spo2 != null || item.sugar != null) {
+            map[String(uid)] = {
+              vitals_id: item.vital_id || item.daily_vital_id || item.vitals_id || item.latest_vital_id || null,
+              user_id: uid,
+              gks_id: item.gks_id || "N/A",
+              name: item.name || item.patient_name || "",
+              date_of_observation: item.vital_date ? String(item.vital_date).split("T")[0] : "",
+              weight: item.weight ?? "",
+              spo2: item.spo2 ?? "",
+              blood_pressure: item.bp || "",
+              sugar: item.sugar ?? "",
+              remarks: item.remarks || "",
+              weight_difference: item.weight_difference ?? null,
+              bp_difference: item.bp_difference ?? null,
+              spo2_difference: item.spo2_difference ?? null,
+              previous_vital_date: item.previous_vital_date || null,
+              is_due: item.is_due,
+              days_since_last: item.days_since_last,
+            };
+          }
+        });
+        setPatientObservations((prev) => ({ ...prev, ...map }));
+      } catch (err) {
+        console.warn("Daily vitals weekly-sheet fetch error:", err);
+      }
+    };
+
     const handleOpenObservationModal = async (patient) => {
       setSelectedPatientForObservation(patient);
       setSelectedUser(patient);
@@ -1459,20 +1525,24 @@ const BloodAnalysis = () => {
         setObsDraftTimestamp(saved.savedAt);
       } else if (existing) {
         setObservationFormData({
-          date_of_observation: existing.date_of_observation ? new Date(existing.date_of_observation) : new Date(),
-          weight: existing.weight || "",
-          spo2: existing.spo2 || "",
+          vitals_id: null,
+          date_of_observation: new Date(),
+          weight: existing.weight ?? "",
+          spo2: existing.spo2 ?? "",
           blood_pressure: existing.blood_pressure || "",
+          sugar: existing.sugar ?? "",
           pulse_rate: existing.pulse_rate || "",
           remarks: existing.remarks || "",
         });
         setObsDraftTimestamp(null);
       } else {
         setObservationFormData({
+          vitals_id: null,
           date_of_observation: new Date(),
           weight: patient.weight || "",
           spo2: patient.spo2 || patient.spo2_percentage || "",
           blood_pressure: patient.blood_pressure || "",
+          sugar: "",
           pulse_rate: patient.pulse_rate || "",
           remarks: "",
         });
@@ -1482,98 +1552,258 @@ const BloodAnalysis = () => {
       setIsObservationModalOpen(true);
     };
 
-    // Save Patient Observation (W, SPO2, BP)
+    // Save Patient Daily Vitals via /api/daily-vitals (POST create-vitals / PUT update-vitals)
     const handleSavePatientObservation = async (e) => {
       e.preventDefault();
 
-      const compulsory = [
-        { label: getTranslation("Weight (W) / वजन (kg)", lang), value: observationFormData.weight },
-        { label: getTranslation("SpO2 / ऑक्सीजन स्तर (%)", lang), value: observationFormData.spo2 },
-        { label: getTranslation("Blood Pressure (BP) / रक्तचाप", lang), value: observationFormData.blood_pressure },
-      ];
+      const hasWeight = String(observationFormData.weight ?? "").trim() !== "";
+      const hasBp = String(observationFormData.blood_pressure ?? "").trim() !== "";
+      const hasSpo2 = String(observationFormData.spo2 ?? "").trim() !== "";
+      const hasSugar = String(observationFormData.sugar ?? "").trim() !== "";
 
-      if (!validateCompulsoryFields(compulsory, lang)) {
+      if (!hasWeight && !hasBp && !hasSpo2 && !hasSugar) {
+        Swal.fire({
+          icon: "warning",
+          title: getTranslation("Validation Error / सत्यापन त्रुटि", lang),
+          text: getTranslation(
+            "Please enter at least one vital (Weight, BP, SpO2, or Sugar). / कृपया कम से कम एक वाइटल (वजन, बीपी, SpO2, या शुगर) दर्ज करें।",
+            lang
+          ),
+        });
         return;
       }
 
       const userId = selectedPatientForObservation?.id || selectedPatientForObservation?.user_id;
-      const dateStr = observationFormData.date_of_observation instanceof Date
-        ? observationFormData.date_of_observation.toISOString().split("T")[0]
-        : observationFormData.date_of_observation;
+      const dateStr =
+        observationFormData.date_of_observation instanceof Date
+          ? observationFormData.date_of_observation.toISOString().split("T")[0]
+          : String(observationFormData.date_of_observation || "").split("T")[0];
 
-      const newObs = {
-        observation_id: Date.now(),
-        user_id: userId,
-        gks_id: selectedPatientForObservation?.gks_id || "N/A",
-        name: selectedPatientForObservation?.name,
-        phone: selectedPatientForObservation?.phone,
-        date_of_observation: dateStr,
-        weight: parseFloat(observationFormData.weight) || 0,
-        spo2: parseFloat(observationFormData.spo2) || 0,
-        blood_pressure: observationFormData.blood_pressure?.trim() || "120/80",
-        pulse_rate: observationFormData.pulse_rate ? parseInt(observationFormData.pulse_rate) : null,
-        remarks: observationFormData.remarks?.trim() || "",
-        recorded_at: new Date().toISOString(),
+      const apiPayload = {
+        user_id: Number(userId),
+        ...(dateStr ? { vital_date: dateStr } : {}),
+        ...(hasWeight ? { weight: parseFloat(observationFormData.weight) } : {}),
+        ...(hasBp ? { bp: observationFormData.blood_pressure.trim() } : {}),
+        ...(hasSpo2 ? { spo2: parseInt(observationFormData.spo2, 10) } : {}),
+        ...(hasSugar ? { sugar: parseFloat(observationFormData.sugar) } : {}),
+        ...(String(observationFormData.remarks || "").trim()
+          ? { remarks: observationFormData.remarks.trim() }
+          : {}),
       };
 
-      const updated = { ...patientObservations, [String(userId)]: newObs };
-      setPatientObservations(updated);
-      try {
-        localStorage.setItem(`gks_patient_observations_${selectedBranch}`, JSON.stringify(updated));
-      } catch {
-        // ignore
-      }
+      const token = localStorage.getItem("Authorization");
+      const existing = patientObservations[String(userId)];
+      const targetUpdateId =
+        observationFormData.vitals_id ||
+        (existing?.vitals_id && existing.date_of_observation === dateStr ? existing.vitals_id : null);
 
-      // Also attempt backend sync via first-evaluation API
       try {
-        const token = localStorage.getItem("Authorization");
-        await fetch(
-          `https://gks-yjdc.onrender.com/api/first-evaluation/create-assessment?branch_id=${selectedBranch}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `${token}` },
-            body: JSON.stringify({
-              user_id: userId,
-              date_of_assessment: dateStr,
-              weight: newObs.weight,
-              spo2_percentage: Math.max(parseInt(newObs.spo2) || 0, 70),
-              blood_pressure: newObs.blood_pressure,
-              pulse_rate: newObs.pulse_rate || 72,
-              remarks: newObs.remarks,
-            }),
+        let response;
+        let wasUpdate = Boolean(targetUpdateId);
+        if (targetUpdateId) {
+          const { user_id: _u, ...updatePayload } = apiPayload;
+          response = await fetch(
+            `https://gks-yjdc.onrender.com/api/daily-vitals/update-vitals/${targetUpdateId}?branch_id=${selectedBranch}`,
+            {
+              method: "PUT",
+              headers: { "Content-Type": "application/json", Authorization: `${token}` },
+              body: JSON.stringify(updatePayload),
+            }
+          );
+        } else {
+          response = await fetch(
+            `https://gks-yjdc.onrender.com/api/daily-vitals/create-vitals?branch_id=${selectedBranch}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: `${token}` },
+              body: JSON.stringify(apiPayload),
+            }
+          );
+
+          // If backend says 409 (already recorded for this date), look up that date's vital_id and PUT update it seamlessly
+          if (response.status === 409) {
+            const histRes = await fetch(
+              `https://gks-yjdc.onrender.com/api/daily-vitals/user-vitals/${userId}?branch_id=${selectedBranch}&sort=desc&limit=50`,
+              {
+                method: "GET",
+                headers: { "Content-Type": "application/json", Authorization: `${token}` },
+              }
+            ).catch(() => null);
+            const histJson = histRes && histRes.ok ? await histRes.json().catch(() => null) : null;
+            const histRows = Array.isArray(histJson?.data) ? histJson.data : [];
+            const matchingRec = histRows.find(
+              (r) => String(r.vital_date || "").split("T")[0] === dateStr
+            );
+            const matchedId = matchingRec?.vital_id || matchingRec?.daily_vital_id || matchingRec?.id;
+            if (matchedId) {
+              const { user_id: _u, ...updatePayload } = apiPayload;
+              response = await fetch(
+                `https://gks-yjdc.onrender.com/api/daily-vitals/update-vitals/${matchedId}?branch_id=${selectedBranch}`,
+                {
+                  method: "PUT",
+                  headers: { "Content-Type": "application/json", Authorization: `${token}` },
+                  body: JSON.stringify(updatePayload),
+                }
+              );
+              wasUpdate = true;
+            }
           }
-        );
-      } catch {
-        // local storage persists it cleanly
+        }
+
+        const result = await response.json().catch(() => null);
+        if (!response.ok) {
+          showApiErrorAlert(
+            result,
+            lang,
+            getTranslation("Failed to save Daily Vitals / दैनिक वाइटल्स सहेजने में विफल", lang)
+          );
+          return;
+        }
+
+        const savedRec = result?.data || {};
+        const newObs = {
+          vitals_id: savedRec.vital_id || savedRec.daily_vital_id || savedRec.id || targetUpdateId || Date.now(),
+          user_id: userId,
+          gks_id: savedRec.gks_id || selectedPatientForObservation?.gks_id || "N/A",
+          name: selectedPatientForObservation?.name,
+          phone: selectedPatientForObservation?.phone,
+          date_of_observation: savedRec.vital_date ? String(savedRec.vital_date).split("T")[0] : dateStr,
+          weight: savedRec.weight ?? (hasWeight ? parseFloat(observationFormData.weight) : ""),
+          spo2: savedRec.spo2 ?? (hasSpo2 ? parseInt(observationFormData.spo2, 10) : ""),
+          blood_pressure: savedRec.bp ?? (hasBp ? observationFormData.blood_pressure.trim() : ""),
+          sugar: savedRec.sugar ?? (hasSugar ? parseFloat(observationFormData.sugar) : ""),
+          pulse_rate: observationFormData.pulse_rate ? parseInt(observationFormData.pulse_rate, 10) : null,
+          remarks: savedRec.remarks ?? (observationFormData.remarks?.trim() || ""),
+          weight_difference: savedRec.weight_difference ?? null,
+          bp_difference: savedRec.bp_difference ?? null,
+          spo2_difference: savedRec.spo2_difference ?? null,
+          recorded_at: new Date().toISOString(),
+        };
+
+        const updated = { ...patientObservations, [String(userId)]: newObs };
+        setPatientObservations(updated);
+        try {
+          localStorage.setItem(`gks_patient_observations_${selectedBranch}`, JSON.stringify(updated));
+        } catch {
+          // ignore
+        }
+
+        clearDraft("patient_observation", userId);
+        setObsDraftTimestamp(null);
+        setIsObservationModalOpen(false);
+        fetchDailyVitalsSheet();
+
+        Swal.fire({
+          icon: "success",
+          title: wasUpdate
+            ? getTranslation("Daily Vitals Updated / दैनिक वाइटल्स अपडेट किए गए", lang)
+            : getTranslation("Daily Vitals Recorded / दैनिक वाइटल्स सफलतापूर्वक दर्ज", lang),
+          text: wasUpdate
+            ? `${getTranslation("Vitals updated successfully for", lang)} ${selectedPatientForObservation?.name || "Patient"} (${dateStr})`
+            : `${getTranslation("Vitals saved successfully for", lang)} ${selectedPatientForObservation?.name || "Patient"} (${dateStr})`,
+        });
+      } catch (err) {
+        console.error("Daily vitals save error:", err);
+        Swal.fire({
+          icon: "error",
+          title: getTranslation("Network Error / नेटवर्क त्रुटि", lang),
+          text: err?.message || getTranslation("Failed to save Daily Vitals", lang),
+        });
       }
-
-      clearDraft("patient_observation", userId);
-      setObsDraftTimestamp(null);
-      setIsObservationModalOpen(false);
-
-      Swal.fire({
-        icon: "success",
-        title: getTranslation("Patient Observation Recorded / रोगी अवलोकन सफलतापूर्वक दर्ज", lang),
-        text: `${getTranslation("Vitals saved for", lang)} ${selectedPatientForObservation?.name || "Patient"}: W: ${newObs.weight}kg, SpO2: ${newObs.spo2}%, BP: ${newObs.blood_pressure}`,
-      });
     };
 
-    const handleViewPatientObservation = (patient) => {
+    const handleViewPatientObservation = async (patient) => {
       const userId = patient.id || patient.user_id;
       const existing = patientObservations[String(userId)];
-      setSelectedObservationForView(existing || {
-        user_id: userId,
-        gks_id: patient.gks_id || "N/A",
-        name: patient.name,
-        date_of_observation: new Date().toISOString().split("T")[0],
-        weight: patient.weight || "—",
-        spo2: patient.spo2 || patient.spo2_percentage || "—",
-        blood_pressure: patient.blood_pressure || "—",
-        pulse_rate: patient.pulse_rate || "—",
-        remarks: "No additional remarks.",
-      });
+      setSelectedObservationForView(
+        existing || {
+          user_id: userId,
+          gks_id: patient.gks_id || "N/A",
+          name: patient.name,
+          date_of_observation: new Date().toISOString().split("T")[0],
+          weight: patient.weight || "—",
+          spo2: patient.spo2 || patient.spo2_percentage || "—",
+          blood_pressure: patient.blood_pressure || "—",
+          sugar: "—",
+          pulse_rate: patient.pulse_rate || "—",
+          remarks: "No additional remarks.",
+        }
+      );
+      setVitalsHistoryList([]);
       setSelectedUser(patient);
       setViewObservationModalOpen(true);
+
+      // Fetch full weekly history from /api/daily-vitals/user-vitals/:userId
+      try {
+        const token = localStorage.getItem("Authorization");
+        const res = await fetch(
+          `https://gks-yjdc.onrender.com/api/daily-vitals/user-vitals/${userId}?branch_id=${selectedBranch}&sort=desc&limit=20`,
+          {
+            method: "GET",
+            headers: { "Content-Type": "application/json", Authorization: `${token}` },
+          }
+        );
+        if (res.ok) {
+          const json = await res.json().catch(() => null);
+          const list = Array.isArray(json?.data) ? json.data : [];
+          setVitalsHistoryList(list);
+          if (list.length > 0) {
+            const latest = list[0];
+            setSelectedObservationForView((prev) => ({
+              ...prev,
+              vitals_id: latest.vital_id || latest.daily_vital_id || latest.id,
+              date_of_observation: latest.vital_date ? String(latest.vital_date).split("T")[0] : prev?.date_of_observation,
+              weight: latest.weight ?? prev?.weight,
+              spo2: latest.spo2 ?? prev?.spo2,
+              blood_pressure: latest.bp || prev?.blood_pressure,
+              sugar: latest.sugar ?? "—",
+              remarks: latest.remarks || prev?.remarks || "",
+              weight_difference: latest.weight_difference ?? null,
+              bp_difference: latest.bp_difference ?? null,
+              spo2_difference: latest.spo2_difference ?? null,
+            }));
+          }
+        }
+      } catch (err) {
+        console.warn("Failed to fetch user daily vitals history:", err);
+      }
+    };
+
+    const handleDeleteDailyVital = async (vitalId, userId) => {
+      if (!vitalId) return;
+      const confirmRes = await Swal.fire({
+        title: getTranslation("Delete Vitals Entry? / वाइटल रिकॉर्ड हटाएँ?", lang),
+        text: getTranslation("This will soft-delete the reading and recalculate differences.", lang),
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonColor: "#dc2626",
+        confirmButtonText: getTranslation("Yes, Delete / हाँ, हटाएँ", lang),
+        cancelButtonText: getTranslation("Cancel / रद्द करें", lang),
+      });
+      if (!confirmRes.isConfirmed) return;
+
+      try {
+        const token = localStorage.getItem("Authorization");
+        const res = await fetch(
+          `https://gks-yjdc.onrender.com/api/daily-vitals/delete-vitals/${vitalId}?branch_id=${selectedBranch}`,
+          {
+            method: "DELETE",
+            headers: { "Content-Type": "application/json", Authorization: `${token}` },
+          }
+        );
+        if (!res.ok) {
+          const errJson = await res.json().catch(() => null);
+          showApiErrorAlert(errJson, lang, getTranslation("Failed to delete vitals", lang));
+          return;
+        }
+        setVitalsHistoryList((prev) =>
+          prev.filter((r) => String(r.vital_id || r.daily_vital_id || r.id) !== String(vitalId))
+        );
+        fetchDailyVitalsSheet();
+        toast.success(getTranslation("Daily vitals deleted successfully! / वाइटल्स हटा दिए गए!", lang));
+      } catch (err) {
+        console.error("Delete daily vital error:", err);
+      }
     };
 
 
@@ -1838,7 +2068,7 @@ const BloodAnalysis = () => {
       if (selectedBranch) fetchPackages();
     }, [selectedBranch]);
 
-    // Update patient observations state when branch changes
+    // Update patient observations state when branch changes (load local cache + live /api/daily-vitals/weekly-sheet)
     useEffect(() => {
       if (!selectedBranch) return;
       try {
@@ -1847,6 +2077,8 @@ const BloodAnalysis = () => {
       } catch {
         // ignore
       }
+      fetchDailyVitalsSheet();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [selectedBranch]);
 
     //Get packages from API end
@@ -2327,6 +2559,35 @@ const handleBAindividualEdit = async (editBAID = null) => {
     setSelectedUser(latestAssessment);
     console.log("Selected BA User Assessment for edit:", latestAssessment);
 
+    // Normalize multi-select packages from API (array of objects, array of IDs, or single ID)
+    let initialPkgIds = [];
+    let initialPkgNames = [];
+    if (Array.isArray(latestAssessment.packages) && latestAssessment.packages.length > 0) {
+      initialPkgIds = latestAssessment.packages
+        .map((p) => Number(p.package_type_id ?? p.item_id ?? p.id))
+        .filter((n) => Number.isFinite(n) && n > 0);
+      initialPkgNames = latestAssessment.packages
+        .map((p) => p.package_name || p.item_name || "")
+        .filter(Boolean);
+    } else if (Array.isArray(latestAssessment.package_type_id)) {
+      initialPkgIds = latestAssessment.package_type_id
+        .map((n) => Number(n))
+        .filter((n) => Number.isFinite(n) && n > 0);
+      initialPkgNames = Array.isArray(latestAssessment.package_name)
+        ? latestAssessment.package_name
+        : latestAssessment.package_name
+        ? String(latestAssessment.package_name).split(",").map((s) => s.trim()).filter(Boolean)
+        : [];
+    } else if (latestAssessment.package_type_id) {
+      const singleId = Number(latestAssessment.package_type_id);
+      if (Number.isFinite(singleId) && singleId > 0) initialPkgIds = [singleId];
+      initialPkgNames = Array.isArray(latestAssessment.package_name)
+        ? latestAssessment.package_name
+        : latestAssessment.package_name
+        ? String(latestAssessment.package_name).split(",").map((s) => s.trim()).filter(Boolean)
+        : [];
+    }
+
     // ✅ Map payload into your BA form structure
     setBAEditData({
       blood_analysis_id: latestAssessment.blood_analysis_id,
@@ -2339,8 +2600,8 @@ const handleBAindividualEdit = async (editBAID = null) => {
         ? parseDateString(latestAssessment.date_of_assessment)
         : "",
 
-      package_type_id: latestAssessment.package_type_id,
-      package_name: latestAssessment.package_name,
+      package_type_id: initialPkgIds,
+      package_name: initialPkgNames,
       package_description: latestAssessment.package_description,
 
       sample_collected: latestAssessment.sample_collected,
@@ -2351,9 +2612,12 @@ const handleBAindividualEdit = async (editBAID = null) => {
       report_file_path: latestAssessment.report_file_path,
       report_file_type: latestAssessment.report_file_type,
 
-      remarks: latestAssessment.remarks,
+      remarks: latestAssessment.remarks || "",
+      follow_up_date: latestAssessment.follow_up_date
+        ? String(latestAssessment.follow_up_date).split("T")[0]
+        : "",
 
-      severity_id: latestAssessment.severity_id,
+      severity_id: latestAssessment.severity_id || "",
       severity_name: latestAssessment.severity_name,
       severity_level_name: latestAssessment.severity_level_name,
       severity_description: latestAssessment.severity_description,
@@ -2392,23 +2656,60 @@ const handleBAindividualEdit = async (editBAID = null) => {
 // Edit BA form function end
 
 
-// ✅ Update BA Form Data Handler start
+// ✅ Toggle package checkbox in Edit BA modal
+const handleEditPackageToggle = (pkg) => {
+  setBAEditData((prev) => {
+    if (!prev) return prev;
+    const currentIds = Array.isArray(prev.package_type_id)
+      ? prev.package_type_id.map(Number)
+      : prev.package_type_id
+      ? [Number(prev.package_type_id)]
+      : [];
+    const targetId = Number(pkg.package_type_id);
+    const exists = currentIds.includes(targetId);
+    const nextIds = exists
+      ? currentIds.filter((id) => id !== targetId)
+      : [...currentIds, targetId];
+    const nextNames = nextIds.map((id) => {
+      const found = packages.find((p) => Number(p.package_type_id) === id);
+      return found ? found.package_name : "";
+    }).filter(Boolean);
+    return {
+      ...prev,
+      package_type_id: nextIds,
+      package_name: nextNames,
+    };
+  });
+};
+
+// ✅ Update BA Form Data Handler start (GKS 11 Dec 2026 Part B API)
 const updateBAHandler = async (e) => {
   e.preventDefault();
+
+  const selectedIds = Array.isArray(BAEditData?.package_type_id)
+    ? BAEditData.package_type_id.map(Number).filter((n) => Number.isFinite(n) && n > 0)
+    : BAEditData?.package_type_id
+    ? [Number(BAEditData.package_type_id)].filter((n) => Number.isFinite(n) && n > 0)
+    : [];
+
+  const isScheduled = !BAEditData?.status || BAEditData.status === "Scheduled";
+  const isReportUploaded = ["Report_Uploaded", "Next_follow_up", "Completed"].includes(
+    BAEditData?.status
+  );
 
   const compulsoryFieldDefinitions = [
     {
       label: getTranslation("Date of Assessment / मूल्यांकन की तिथि", lang),
       value: BAEditData?.date_of_assessment,
     },
-    {
-      label: getTranslation("Package Type / पैकेज प्रकार", lang),
-      value: BAEditData?.package_type_id,
-    },
-    {
-      label: getTranslation("Severity / गंभीरता", lang),
-      value: BAEditData?.severity_id,
-    },
+    ...(isScheduled
+      ? [
+          {
+            label: getTranslation("Package Selection / पैकेज चयन", lang),
+            value: selectedIds.length > 0 ? selectedIds : "",
+          },
+        ]
+      : []),
   ];
 
   if (!validateCompulsoryFields(compulsoryFieldDefinitions, lang)) {
@@ -2417,34 +2718,41 @@ const updateBAHandler = async (e) => {
 
   setIsLoading(true);
 
+  const selectedNames = selectedIds.map((id) => {
+    const found = packages.find((p) => Number(p.package_type_id) === id);
+    return found ? found.package_name : "";
+  });
+
   const payload = {
-    user_id: BAEditData?.user_id || "",
-    date_of_assessment: BAEditData?.date_of_assessment
-      ? new Date(BAEditData.date_of_assessment).toISOString().split("T")[0]
-      : "",
-
-    package_type_id: BAEditData?.package_type_id || "",
-    package_name: BAEditData?.package_name || "",
-    sample_collected: BAEditData?.sample_collected ? "Yes" : "No",
-    sample_collection_time: BAEditData?.sample_collection_time
-      ? new Date(BAEditData.sample_collection_time).toISOString()
-      : "",
-
-    severity_id: BAEditData?.severity_id || "",
-    severity_name: BAEditData?.severity_name || "",
-    remarks: BAEditData?.remarks || "",
-
-    report_file_path: BAEditData?.report_file_path || "",
-    report_file_type: BAEditData?.report_file_type || "",
+    remarks: String(BAEditData?.remarks || "").trim() || null,
   };
 
-  console.log("Update BA Payload =>", payload);
+  if (isScheduled) {
+    if (BAEditData?.date_of_assessment) {
+      payload.date_of_assessment = new Date(BAEditData.date_of_assessment)
+        .toISOString()
+        .split("T")[0];
+    }
+    if (selectedIds.length > 0) {
+      payload.package_type_id = selectedIds;
+      if (selectedNames.every(Boolean) && selectedNames.length === selectedIds.length) {
+        payload.package_name = selectedNames;
+      }
+    }
+  }
+
+  if (isReportUploaded) {
+    payload.severity_id = BAEditData?.severity_id ? Number(BAEditData.severity_id) : null;
+    payload.follow_up_date = BAEditData?.follow_up_date || null;
+  }
+
+  console.log("Update BA Payload (Part B) =>", payload);
 
   try {
     const token = localStorage.getItem("Authorization");
     const branch_id = selectedBranch;
     const response = await fetch(
-     `https://gks-yjdc.onrender.com/api/blood-analysis/update-assessment/${BAEditData?.blood_analysis_id}?branch_id=${branch_id}`,
+      `https://gks-yjdc.onrender.com/api/medical-observations/update-assessment/${BAEditData?.blood_analysis_id}?branch_id=${branch_id}`,
       {
         method: "PUT",
         headers: {
@@ -2468,6 +2776,9 @@ const updateBAHandler = async (e) => {
       icon: "success",
       title: getTranslation("Blood Analysis Updated/रक्त विश्लेषण अद्यतन",lang),
       text: getTranslation("The blood analysis form has been successfully updated./रक्त विश्लेषण प्रपत्र सफलतापूर्वक अद्यतन कर दिया गया है।",lang),
+    }).then(() => {
+      setIsBAEditModal(false);
+      fetchBAEntries();
     });
   } catch (error) {
     console.error("Fetch Error:", error);
@@ -2811,6 +3122,20 @@ const SubmitBAReadmissionFormHandler = async (e) => {
                 {getTranslation("Patient Observations / रोगी अवलोकन (W, SpO2, BP)", lang)}
               </NavLink>
             </NavItem>
+
+            {/* Tab 3: Patient Weekly Progress (hidden for LabOperator per API role rules) */}
+            {!isLabOperator && (
+              <NavItem>
+                <NavLink
+                  className={mainTab === "weekly_progress" ? "active" : ""}
+                  style={{ cursor: "pointer", fontWeight: "600" }}
+                  onClick={() => setMainTab("weekly_progress")}
+                >
+                  <CheckCircle size={16} className="me-1" />
+                  {getTranslation("Patient Weekly Progress / रोगी साप्ताहिक प्रगति", lang)}
+                </NavLink>
+              </NavItem>
+            )}
           </Nav>
         </div>
       </Container>
@@ -3236,6 +3561,13 @@ const SubmitBAReadmissionFormHandler = async (e) => {
             </Col>
           </Row>
         </Container>
+      ) : mainTab === "weekly_progress" ? (
+        /* Tab 3: Patient Weekly Progress */
+        <PatientWeeklyProgressTab
+          selectedBranch={selectedBranch}
+          lang={lang}
+          customTableStyles={customTableStyles}
+        />
       ) : (
         /* Tab 2: Patient Observations (W, SpO2, BP) View */
         <Container fluid={true} className="datatables">
@@ -3810,28 +4142,73 @@ const SubmitBAReadmissionFormHandler = async (e) => {
         </FormGroup>
       </div>
 
-      {/* Package Selection */}
+      {/* Package Selection (Multiple Options - matching Create form) */}
       <div className="mb-3">
-        <label htmlFor="package_type_id">{getTranslation("Package Selection/पैकेज चयन",lang)}</label>
-        <select
-          id="package_type_id"
-          name="package_type_id"
-          className="form-control"
-          value={BAEditData?.package_type_id || ""}
-          onChange={(e) =>
-            setBAEditData({
-              ...BAEditData,
-              package_type_id: e.target.value,
-            })
-          }
-        >
-          <option value="">Select Package</option>
-          {packages.map((pkg) => (
-            <option key={pkg.package_type_id} value={pkg.package_type_id}>
-              {pkg.package_name}
-            </option>
-          ))}
-        </select>
+        <Label className="fw-bold text-dark d-block mb-1">
+          {getTranslation("Package Selection (Multiple Options) / पैकेज चयन (एकाधिक विकल्प)", lang)}{" "}
+          <span className="text-danger">*</span>
+        </Label>
+        {BAEditData?.status && BAEditData.status !== "Scheduled" && (
+          <small className="text-muted d-block mb-2">
+            {getTranslation(
+              "Packages can only be changed while status is Scheduled. / पैकेज केवल 'Scheduled' स्थिति में ही बदले जा सकते हैं।",
+              lang
+            )}
+          </small>
+        )}
+        <div className="p-3 border rounded bg-white shadow-sm" style={{ maxHeight: "190px", overflowY: "auto" }}>
+          {packages.length === 0 ? (
+            <small className="text-muted">
+              {getTranslation("No packages available / कोई पैकेज उपलब्ध नहीं है", lang)}
+            </small>
+          ) : (
+            <div className="d-flex flex-wrap gap-3">
+              {packages.map((pkg) => {
+                const selectedIds = Array.isArray(BAEditData?.package_type_id)
+                  ? BAEditData.package_type_id
+                  : BAEditData?.package_type_id
+                  ? [BAEditData.package_type_id]
+                  : [];
+                const isChecked = selectedIds.some(
+                  (id) => String(id) === String(pkg.package_type_id)
+                );
+                const pkgDisabled = Boolean(BAEditData?.status && BAEditData.status !== "Scheduled");
+                return (
+                  <div key={pkg.package_type_id} className="form-check mb-1">
+                    <input
+                      type="checkbox"
+                      className="form-check-input"
+                      id={`edit_pkg_${pkg.package_type_id}`}
+                      checked={isChecked}
+                      disabled={pkgDisabled}
+                      onChange={() => handleEditPackageToggle(pkg)}
+                    />
+                    <label
+                      className="form-check-label"
+                      htmlFor={`edit_pkg_${pkg.package_type_id}`}
+                      style={{ cursor: pkgDisabled ? "not-allowed" : "pointer" }}
+                    >
+                      <span className="fw-semibold text-dark">{pkg.package_name}</span>
+                      {pkg.original_amount && (
+                        <span className="text-muted ms-1 small">(₹{pkg.original_amount})</span>
+                      )}
+                    </label>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+        {Array.isArray(BAEditData?.package_name) && BAEditData.package_name.length > 0 && (
+          <div className="mt-2 d-flex flex-wrap gap-1 align-items-center">
+            <small className="text-muted me-1">{getTranslation("Selected / चयनित:", lang)}</small>
+            {BAEditData.package_name.map((name, i) => (
+              <Badge key={i} color="primary" className="px-2 py-1">
+                {name}
+              </Badge>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Sample Collected */}
@@ -3842,19 +4219,15 @@ const SubmitBAReadmissionFormHandler = async (e) => {
           name="sample_collected"
           className="form-check-input checkbox_animated"
           checked={BAEditData?.sample_collected === "Yes"}
-          onChange={(e) =>
-            setBAEditData({
-              ...BAEditData,
-              sample_collected: e.target.checked ? "Yes" : "No",
-            })
-          }
+          disabled
+          readOnly
         />
         <label className="form-check-label" htmlFor="sample_collected">
           {getTranslation("Sample Collected/नमूना एकत्र किया गया",lang)}
         </label>
       </div>
 
-      {/* Sample Collection Time */}
+      {/* Sample Collection Time (Read-only / Disabled) */}
       <div className="col-md-6 mb-3">
         <FormGroup className="form-group row">
           <Label className="col-sm-12 col-form-label col-xl-6">
@@ -3866,13 +4239,9 @@ const SubmitBAReadmissionFormHandler = async (e) => {
                 className="form-control digits"
                 showTimeSelect
                 dateFormat="Pp"
+                disabled
                 selected={safeDate(BAEditData?.sample_collection_time)}
-                onChange={(date) =>
-                  setBAEditData({
-                    ...BAEditData,
-                    sample_collection_time: date,
-                  })
-                }
+                onChange={() => {}}
               />
             </div>
           </Col>
@@ -3924,6 +4293,7 @@ const SubmitBAReadmissionFormHandler = async (e) => {
           name="severity_id"
           className="form-control"
           value={BAEditData?.severity_id || ""}
+          disabled={!["Report_Uploaded", "Next_follow_up", "Completed"].includes(BAEditData?.status)}
           onChange={(e) =>
             setBAEditData({
               ...BAEditData,
@@ -3938,6 +4308,27 @@ const SubmitBAReadmissionFormHandler = async (e) => {
             </option>
           ))}
         </select>
+      </div>
+
+      {/* Next Follow-Up Date (after report upload) */}
+      <div className="mb-3">
+        <label htmlFor="edit_follow_up_date">
+          {getTranslation("Next Follow-Up Date / अगली फॉलो-अप तिथि", lang)}
+        </label>
+        <input
+          type="date"
+          id="edit_follow_up_date"
+          name="follow_up_date"
+          className="form-control"
+          disabled={!["Report_Uploaded", "Next_follow_up", "Completed"].includes(BAEditData?.status)}
+          value={BAEditData?.follow_up_date || ""}
+          onChange={(e) =>
+            setBAEditData({
+              ...BAEditData,
+              follow_up_date: e.target.value,
+            })
+          }
+        />
       </div>
 
       {/* Submit Button */}
@@ -4443,7 +4834,11 @@ const SubmitBAReadmissionFormHandler = async (e) => {
                         : new Date(observationFormData.date_of_observation || Date.now())
                     }
                     onChange={(date) =>
-                      setObservationFormData((prev) => ({ ...prev, date_of_observation: date }))
+                      setObservationFormData((prev) => ({
+                        ...prev,
+                        date_of_observation: date,
+                        vitals_id: null,
+                      }))
                     }
                     dateFormat="yyyy-MM-dd"
                   />
@@ -4524,17 +4919,18 @@ const SubmitBAReadmissionFormHandler = async (e) => {
               <Col md="6" className="mb-3">
                 <FormGroup>
                   <Label className="fw-semibold text-dark">
-                    💓 {getTranslation("Pulse Rate (bpm) / नाड़ी की गति", lang)}
+                    🩸 {getTranslation("Blood Sugar (mg/dL) / ब्लड शुगर", lang)}
                   </Label>
                   <Input
                     type="number"
-                    placeholder="e.g. 72"
-                    value={observationFormData.pulse_rate}
+                    step="0.1"
+                    placeholder="e.g. 110"
+                    value={observationFormData.sugar || ""}
                     onChange={(e) =>
-                      setObservationFormData((prev) => ({ ...prev, pulse_rate: e.target.value }))
+                      setObservationFormData((prev) => ({ ...prev, sugar: e.target.value }))
                     }
                   />
-                  <small className="text-muted">{getTranslation("Optional (Normal: 60-100 bpm)", lang)}</small>
+                  <small className="text-muted">{getTranslation("Optional (in mg/dL)", lang)}</small>
                 </FormGroup>
               </Col>
 
@@ -4550,6 +4946,9 @@ const SubmitBAReadmissionFormHandler = async (e) => {
                     </Badge>
                     <Badge color="light" className="text-dark border">
                       🩺 BP: {observationFormData.blood_pressure || "—"}
+                    </Badge>
+                    <Badge color="light" className="text-dark border">
+                      🩸 Sugar: {observationFormData.sugar || "—"} mg/dL
                     </Badge>
                   </div>
                 </div>
@@ -4594,9 +4993,9 @@ const SubmitBAReadmissionFormHandler = async (e) => {
       {/* View Patient Physical Observation Modal */}
       <CommonModal
         isOpen={viewObservationModalOpen}
-        title={getTranslation("Patient Vitals Observation Details / रोगी शारीरिक अवलोकन विवरण", lang)}
+        title={getTranslation("Patient Daily Vitals & Weekly History / रोगी दैनिक वाइटल्स एवं साप्ताहिक इतिहास", lang)}
         toggler={() => setViewObservationModalOpen(false)}
-        maxWidth="650px"
+        maxWidth="840px"
       >
         <div className="p-3">
           {selectedObservationForView ? (
@@ -4612,30 +5011,43 @@ const SubmitBAReadmissionFormHandler = async (e) => {
                       <div className="p-2 border rounded bg-white text-center">
                         <small className="text-muted d-block">{getTranslation("Weight (W)", lang)}</small>
                         <strong className="text-primary fs-6">⚖️ {selectedObservationForView.weight || "—"} kg</strong>
+                        {selectedObservationForView.weight_difference != null && (
+                          <div className="small text-muted">
+                            Diff: {selectedObservationForView.weight_difference > 0 ? `+${selectedObservationForView.weight_difference}` : selectedObservationForView.weight_difference} kg
+                          </div>
+                        )}
                       </div>
                     </Col>
                     <Col xs="6" md="3">
                       <div className="p-2 border rounded bg-white text-center">
                         <small className="text-muted d-block">{getTranslation("SpO2", lang)}</small>
                         <strong className="text-success fs-6">🫁 {selectedObservationForView.spo2 || "—"}%</strong>
+                        {selectedObservationForView.spo2_difference != null && (
+                          <div className="small text-muted">
+                            Diff: {selectedObservationForView.spo2_difference > 0 ? `+${selectedObservationForView.spo2_difference}` : selectedObservationForView.spo2_difference}%
+                          </div>
+                        )}
                       </div>
                     </Col>
                     <Col xs="6" md="3">
                       <div className="p-2 border rounded bg-white text-center">
                         <small className="text-muted d-block">{getTranslation("Blood Pressure", lang)}</small>
                         <strong className="text-dark fs-6">🩺 {selectedObservationForView.blood_pressure || "—"}</strong>
+                        {selectedObservationForView.bp_difference && (
+                          <div className="small text-muted">Diff: {selectedObservationForView.bp_difference}</div>
+                        )}
                       </div>
                     </Col>
                     <Col xs="6" md="3">
                       <div className="p-2 border rounded bg-white text-center">
-                        <small className="text-muted d-block">{getTranslation("Pulse Rate", lang)}</small>
-                        <strong className="text-info fs-6">💓 {selectedObservationForView.pulse_rate || "—"} bpm</strong>
+                        <small className="text-muted d-block">{getTranslation("Blood Sugar", lang)}</small>
+                        <strong className="text-danger fs-6">🩸 {selectedObservationForView.sugar || "—"} mg/dL</strong>
                       </div>
                     </Col>
                   </Row>
 
                   <div className="mt-3 p-2 px-3 border rounded bg-light">
-                    <small className="text-muted fw-bold d-block">{getTranslation("Observation Date / तिथि:", lang)}</small>
+                    <small className="text-muted fw-bold d-block">{getTranslation("Latest Observation Date / तिथि:", lang)}</small>
                     <span className="text-dark">
                       {selectedObservationForView.date_of_observation || "—"}
                     </span>
@@ -4647,6 +5059,88 @@ const SubmitBAReadmissionFormHandler = async (e) => {
                       {selectedObservationForView.remarks || getTranslation("No remarks recorded.", lang)}
                     </span>
                   </div>
+
+                  {vitalsHistoryList.length > 0 && (
+                    <div className="mt-3">
+                      <div className="d-flex justify-content-between align-items-center mb-2">
+                        <span className="fw-bold text-dark small">
+                          {getTranslation("Vital Check History / वाइटल जांच इतिहास", lang)}
+                        </span>
+                        <Badge color="primary" className="px-2 py-1">
+                          {vitalsHistoryList.length}{" "}
+                          {getTranslation("Check(s) Recorded / जांच दर्ज", lang)}
+                        </Badge>
+                      </div>
+                      <div className="table-responsive">
+                        <table className="table table-sm table-bordered align-middle mb-0" style={{ fontSize: "12.5px" }}>
+                          <thead className="table-light">
+                            <tr>
+                              <th>#</th>
+                              <th>{getTranslation("Date / तिथि", lang)}</th>
+                              <th>{getTranslation("Weight", lang)}</th>
+                              <th>{getTranslation("Wt Diff", lang)}</th>
+                              <th>{getTranslation("BP", lang)}</th>
+                              <th>{getTranslation("BP Diff", lang)}</th>
+                              <th>{getTranslation("SpO2", lang)}</th>
+                              <th>{getTranslation("Sugar", lang)}</th>
+                              <th>{getTranslation("Remarks", lang)}</th>
+                              <th className="text-center">{getTranslation("Action", lang)}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {vitalsHistoryList.map((rec, i) => {
+                              const vid = rec.vital_id || rec.daily_vital_id || rec.id;
+                              return (
+                                <tr key={vid || i}>
+                                  <td>{vitalsHistoryList.length - i}</td>
+                                  <td>{rec.vital_date ? String(rec.vital_date).split("T")[0] : "—"}</td>
+                                  <td>{rec.weight != null ? `${rec.weight} kg` : "—"}</td>
+                                  <td>{rec.weight_difference != null ? rec.weight_difference : "—"}</td>
+                                  <td>{rec.bp || "—"}</td>
+                                  <td>{rec.bp_difference || "—"}</td>
+                                  <td>{rec.spo2 != null ? `${rec.spo2}%` : "—"}</td>
+                                  <td>{rec.sugar != null ? `${rec.sugar}` : "—"}</td>
+                                  <td>{rec.remarks || "—"}</td>
+                                  <td className="text-center">
+                                    <ActionButtonsGroup>
+                                      {vid && (
+                                        <TableActionButton
+                                          type="edit"
+                                          onClick={() => {
+                                            setViewObservationModalOpen(false);
+                                            setSelectedPatientForObservation(selectedUser || selectedObservationForView);
+                                            setObservationFormData({
+                                              vitals_id: vid,
+                                              date_of_observation: rec.vital_date ? new Date(rec.vital_date) : new Date(),
+                                              weight: rec.weight ?? "",
+                                              spo2: rec.spo2 ?? "",
+                                              blood_pressure: rec.bp || "",
+                                              sugar: rec.sugar ?? "",
+                                              pulse_rate: "",
+                                              remarks: rec.remarks || "",
+                                            });
+                                            setIsObservationModalOpen(true);
+                                          }}
+                                          title={getTranslation("Edit / संपादित करें", lang)}
+                                        />
+                                      )}
+                                      {vid && (
+                                        <TableActionButton
+                                          type="delete"
+                                          onClick={() => handleDeleteDailyVital(vid, selectedObservationForView.user_id)}
+                                          title={getTranslation("Delete / हटाएँ", lang)}
+                                        />
+                                      )}
+                                    </ActionButtonsGroup>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
               <div className="d-flex justify-content-end">
