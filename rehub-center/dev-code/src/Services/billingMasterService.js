@@ -503,8 +503,10 @@ export const fetchItemById = async (id, branchId = 1) => {
  * Payload: { "item_name": "General Ward - Monthly", "item_type_id": 1, "original_amount": 15000.00 }
  */
 export const createItemApi = async (payload, branchId = 1) => {
+  const cleanDesc = String(payload.description || "").trim();
   const body = {
     item_name: (payload.item_name || "").trim(),
+    description: cleanDesc || null,
     item_type_id: Number(payload.item_type_id),
     original_amount: Number(payload.original_amount !== undefined ? payload.original_amount : payload.amount) || 0,
   };
@@ -535,6 +537,10 @@ export const createItemApi = async (payload, branchId = 1) => {
 export const updateItemApi = async (id, payload, branchId = 1) => {
   const body = {};
   if (payload.item_name) body.item_name = payload.item_name.trim();
+  if (payload.description !== undefined) {
+    const cleanDesc = String(payload.description || "").trim();
+    body.description = cleanDesc || null;
+  }
   if (payload.item_type_id !== undefined) body.item_type_id = Number(payload.item_type_id);
   if (payload.original_amount !== undefined || payload.amount !== undefined) {
     body.original_amount = Number(payload.original_amount !== undefined ? payload.original_amount : payload.amount);

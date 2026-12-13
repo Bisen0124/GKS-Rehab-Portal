@@ -2727,17 +2727,15 @@ const updateBAHandler = async (e) => {
     remarks: String(BAEditData?.remarks || "").trim() || null,
   };
 
-  if (isScheduled) {
-    if (BAEditData?.date_of_assessment) {
-      payload.date_of_assessment = new Date(BAEditData.date_of_assessment)
-        .toISOString()
-        .split("T")[0];
-    }
-    if (selectedIds.length > 0) {
-      payload.package_type_id = selectedIds;
-      if (selectedNames.every(Boolean) && selectedNames.length === selectedIds.length) {
-        payload.package_name = selectedNames;
-      }
+  if (BAEditData?.date_of_assessment) {
+    payload.date_of_assessment = new Date(BAEditData.date_of_assessment)
+      .toISOString()
+      .split("T")[0];
+  }
+  if (selectedIds.length > 0) {
+    payload.package_type_id = selectedIds;
+    if (selectedNames.every(Boolean) && selectedNames.length === selectedIds.length) {
+      payload.package_name = selectedNames;
     }
   }
 
@@ -3699,39 +3697,83 @@ const SubmitBAReadmissionFormHandler = async (e) => {
                     {/*Date of Admission section/प्रवेश की तिथि :*/}
       {/* Package Selection (Multi-select) */}
       <div className="mb-3">
-        <Label className="fw-bold text-dark d-block mb-1">
+        <Label className="fw-bold text-dark d-block mb-2">
           {getTranslation("Package Selection (Multiple Options) / पैकेज चयन (एकाधिक विकल्प)", lang)} <span className="text-danger">*</span>
         </Label>
-        <div className="p-3 border rounded bg-white shadow-sm" style={{ maxHeight: "190px", overflowY: "auto" }}>
+        <div
+          className="p-2 p-md-3 border rounded-3 shadow-sm"
+          style={{ maxHeight: "280px", overflowY: "auto", backgroundColor: "#f8fafc" }}
+        >
           {packages.length === 0 ? (
             <small className="text-muted">{getTranslation("No packages available / कोई पैकेज उपलब्ध नहीं है", lang)}</small>
           ) : (
-            packages.map((pkg) => {
-              const selectedIds = Array.isArray(formData.package_type_id)
-                ? formData.package_type_id
-                : formData.package_type_id ? [formData.package_type_id] : [];
-              const isChecked = selectedIds.some((id) => String(id) === String(pkg.package_type_id));
-              return (
-                <div key={pkg.package_type_id} className="form-check mb-2">
-                  <input
-                    type="checkbox"
-                    className="form-check-input"
-                    id={`pkg_${pkg.package_type_id}`}
-                    checked={isChecked}
-                    onChange={() => handlePackageToggle(pkg)}
-                  />
-                  <label className="form-check-label" htmlFor={`pkg_${pkg.package_type_id}`} style={{ cursor: "pointer" }}>
-                    <span className="fw-semibold text-dark">{pkg.package_name}</span>
-                    {pkg.original_amount && (
-                      <span className="text-muted ms-2 small">(₹{pkg.original_amount})</span>
-                    )}
-                    {pkg.package_description && (
-                      <span className="text-muted ms-2 small">— {pkg.package_description}</span>
-                    )}
-                  </label>
-                </div>
-              );
-            })
+            <div className="row g-2">
+              {packages.map((pkg) => {
+                const selectedIds = Array.isArray(formData.package_type_id)
+                  ? formData.package_type_id
+                  : formData.package_type_id ? [formData.package_type_id] : [];
+                const isChecked = selectedIds.some((id) => String(id) === String(pkg.package_type_id));
+                return (
+                  <div key={pkg.package_type_id} className="col-12 col-md-6">
+                    <div
+                      onClick={() => handlePackageToggle(pkg)}
+                      className="p-2 px-3 rounded-3 h-100"
+                      style={{
+                        cursor: "pointer",
+                        border: isChecked ? "1.5px solid #24695c" : "1px solid #e2e8f0",
+                        backgroundColor: isChecked ? "#ecfdf5" : "#ffffff",
+                        transition: "all 0.15s ease",
+                      }}
+                    >
+                      <div className="d-flex align-items-start justify-content-between gap-2">
+                        <div className="d-flex align-items-start gap-2" style={{ minWidth: 0 }}>
+                          <input
+                            type="checkbox"
+                            className="form-check-input mt-1 flex-shrink-0"
+                            id={`pkg_${pkg.package_type_id}`}
+                            checked={isChecked}
+                            onChange={() => {}}
+                            style={{ cursor: "pointer" }}
+                          />
+                          <span className="fw-semibold text-dark" style={{ fontSize: "13.5px", lineHeight: 1.35 }}>
+                            {pkg.package_name}
+                          </span>
+                        </div>
+                        {pkg.original_amount && (
+                          <span
+                            className="badge flex-shrink-0"
+                            style={{
+                              backgroundColor: isChecked ? "#24695c" : "#f1f5f9",
+                              color: isChecked ? "#ffffff" : "#334155",
+                              fontWeight: 600,
+                              fontSize: "11.5px",
+                              padding: "4px 8px",
+                            }}
+                          >
+                            ₹{pkg.original_amount}
+                          </span>
+                        )}
+                      </div>
+                      {pkg.package_description && (
+                        <div
+                          style={{
+                            paddingLeft: "24px",
+                            marginTop: "5px",
+                            fontSize: "12.5px",
+                            lineHeight: "1.45",
+                            color: "#475569",
+                            whiteSpace: "pre-wrap",
+                            wordBreak: "break-word",
+                          }}
+                        >
+                          {pkg.package_description}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           )}
         </div>
         {Array.isArray(formData.package_name) && formData.package_name.length > 0 && (
@@ -3770,59 +3812,6 @@ const SubmitBAReadmissionFormHandler = async (e) => {
           value={formData.remarks}
           onChange={handleChange}
         />
-      </div>
-
-      {/* Sample Collected (Disabled during initial creation - handled in Lab Queue) */}
-      <div className="form-check mb-3 p-3 bg-light rounded border opacity-75">
-        <input
-          type="checkbox"
-          id="sample_collected"
-          name="sample_collected"
-          className="form-check-input"
-          checked={formData.sample_collected}
-          disabled
-        />
-        <label className="form-check-label text-muted" htmlFor="sample_collected">
-          {getTranslation("Sample Collected / नमूना एकत्र किया गया", lang)}{" "}
-          <span className="badge bg-secondary ms-2" style={{ fontSize: "11px" }}>
-            {getTranslation("Disabled at creation — Handled in Lab Queue (48h)", lang)}
-          </span>
-        </label>
-      </div>
-
-      {/* Report Upload (Disabled during initial creation - handled in Lab Queue) */}
-      <div className="mb-3 p-3 bg-light rounded border opacity-75">
-        <label htmlFor="reportFile" className="text-muted d-block mb-1">
-          {getTranslation("Upload Report (PDF/Image) / रिपोर्ट अपलोड करें", lang)}{" "}
-          <span className="badge bg-secondary ms-2" style={{ fontSize: "11px" }}>
-            {getTranslation("Disabled at creation — Handled in Lab Queue (72h)", lang)}
-          </span>
-        </label>
-        <input
-          type="file"
-          id="reportFile"
-          name="report_file"
-          className="form-control"
-          disabled
-        />
-      </div>
-
-      {/* Severity Selection (Disabled during initial creation - assigned after report review) */}
-      <div className="mb-3 p-3 bg-light rounded border opacity-75">
-        <label htmlFor="severity_id" className="text-muted d-block mb-1">
-          {getTranslation("Package Severity / पैकेज की गंभीरता", lang)}{" "}
-          <span className="badge bg-secondary ms-2" style={{ fontSize: "11px" }}>
-            {getTranslation("Disabled at creation — Assigned upon Report Review", lang)}
-          </span>
-        </label>
-        <select
-          id="severity_id"
-          name="severity_id"
-          className="form-control"
-          disabled
-        >
-          <option value="">{getTranslation("Assigned after report is uploaded & reviewed", lang)}</option>
-        </select>
       </div>
 
       {/* Submit Button */}
@@ -3979,14 +3968,108 @@ const SubmitBAReadmissionFormHandler = async (e) => {
           </div>
           <div className="card-body p-3 p-md-4">
             <div className="row g-3">
-              <div className="col-12 col-md-6">
-                <div className="p-2 px-3 rounded-3 bg-light border">
-                  <div className="text-muted text-uppercase fw-semibold" style={{ fontSize: "11px" }}>
-                    {getTranslation("Package/पैकेट", lang)}
+              <div className="col-12">
+                <div className="p-3 rounded-3 bg-light border">
+                  <div className="text-muted text-uppercase fw-semibold mb-2" style={{ fontSize: "11px" }}>
+                    {getTranslation("Package / पैकेट", lang)}
                   </div>
-                  <div className="fw-semibold text-dark mt-1" style={{ fontSize: "13.5px" }}>
-                    {viewBAData.package_name} {viewBAData.package_description ? `- ${viewBAData.package_description}` : ""}
-                  </div>
+                  {(() => {
+                    const findMasterPkg = (id, name) =>
+                      packages.find(
+                        (p) =>
+                          (id != null && String(p.package_type_id) === String(id)) ||
+                          (name && p.package_name?.toLowerCase().trim() === String(name).toLowerCase().trim())
+                      );
+
+                    let resolvedPackages = [];
+                    if (Array.isArray(viewBAData.packages) && viewBAData.packages.length > 0) {
+                      resolvedPackages = viewBAData.packages.map((p) => {
+                        const pName = p.package_name || p.item_name || "";
+                        const pId = p.package_type_id || p.item_id;
+                        const master = findMasterPkg(pId, pName);
+                        return {
+                          name: pName || master?.package_name || "-",
+                          description:
+                            p.package_description ||
+                            p.description ||
+                            master?.package_description ||
+                            "",
+                          amount: p.original_amount || master?.original_amount || null,
+                        };
+                      });
+                    } else {
+                      const rawNames = Array.isArray(viewBAData.package_name)
+                        ? viewBAData.package_name
+                        : typeof viewBAData.package_name === "string" && viewBAData.package_name.trim()
+                        ? viewBAData.package_name.split(",").map((s) => s.trim()).filter(Boolean)
+                        : [];
+                      const rawIds = Array.isArray(viewBAData.package_type_id)
+                        ? viewBAData.package_type_id
+                        : viewBAData.package_type_id != null
+                        ? [viewBAData.package_type_id]
+                        : [];
+
+                      if (rawNames.length > 0) {
+                        resolvedPackages = rawNames.map((name, idx) => {
+                          const master = findMasterPkg(rawIds[idx], name);
+                          return {
+                            name,
+                            description:
+                              master?.package_description ||
+                              (rawNames.length === 1 ? viewBAData.package_description || viewBAData.description || "" : ""),
+                            amount: master?.original_amount || null,
+                          };
+                        });
+                      }
+                    }
+
+                    if (resolvedPackages.length === 0) {
+                      return <div className="fw-semibold text-dark" style={{ fontSize: "13.5px" }}>-</div>;
+                    }
+
+                    return (
+                      <div className="row g-2">
+                        {resolvedPackages.map((pkg, idx) => (
+                          <div key={idx} className={resolvedPackages.length > 1 ? "col-12 col-md-6" : "col-12"}>
+                            <div className="p-2 px-3 rounded-2 bg-white border h-100">
+                              <div className="d-flex align-items-center justify-content-between gap-2">
+                                <span className="fw-semibold text-dark" style={{ fontSize: "13.5px" }}>
+                                  {pkg.name}
+                                </span>
+                                {pkg.amount && (
+                                  <span
+                                    className="badge"
+                                    style={{
+                                      backgroundColor: "#ecfdf5",
+                                      color: "#24695c",
+                                      fontWeight: 600,
+                                      fontSize: "11.5px",
+                                    }}
+                                  >
+                                    ₹{pkg.amount}
+                                  </span>
+                                )}
+                              </div>
+                              {pkg.description && (
+                                <div
+                                  className="mt-1"
+                                  style={{
+                                    fontSize: "12.5px",
+                                    lineHeight: "1.45",
+                                    color: "#475569",
+                                    whiteSpace: "pre-wrap",
+                                    wordBreak: "break-word",
+                                  }}
+                                >
+                                  {pkg.description}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
 
@@ -4144,25 +4227,20 @@ const SubmitBAReadmissionFormHandler = async (e) => {
 
       {/* Package Selection (Multiple Options - matching Create form) */}
       <div className="mb-3">
-        <Label className="fw-bold text-dark d-block mb-1">
+        <Label className="fw-bold text-dark d-block mb-2">
           {getTranslation("Package Selection (Multiple Options) / पैकेज चयन (एकाधिक विकल्प)", lang)}{" "}
           <span className="text-danger">*</span>
         </Label>
-        {BAEditData?.status && BAEditData.status !== "Scheduled" && (
-          <small className="text-muted d-block mb-2">
-            {getTranslation(
-              "Packages can only be changed while status is Scheduled. / पैकेज केवल 'Scheduled' स्थिति में ही बदले जा सकते हैं।",
-              lang
-            )}
-          </small>
-        )}
-        <div className="p-3 border rounded bg-white shadow-sm" style={{ maxHeight: "190px", overflowY: "auto" }}>
+        <div
+          className="p-2 p-md-3 border rounded-3 shadow-sm"
+          style={{ maxHeight: "280px", overflowY: "auto", backgroundColor: "#f8fafc" }}
+        >
           {packages.length === 0 ? (
             <small className="text-muted">
               {getTranslation("No packages available / कोई पैकेज उपलब्ध नहीं है", lang)}
             </small>
           ) : (
-            <div className="d-flex flex-wrap gap-3">
+            <div className="row g-2">
               {packages.map((pkg) => {
                 const selectedIds = Array.isArray(BAEditData?.package_type_id)
                   ? BAEditData.package_type_id
@@ -4172,27 +4250,63 @@ const SubmitBAReadmissionFormHandler = async (e) => {
                 const isChecked = selectedIds.some(
                   (id) => String(id) === String(pkg.package_type_id)
                 );
-                const pkgDisabled = Boolean(BAEditData?.status && BAEditData.status !== "Scheduled");
                 return (
-                  <div key={pkg.package_type_id} className="form-check mb-1">
-                    <input
-                      type="checkbox"
-                      className="form-check-input"
-                      id={`edit_pkg_${pkg.package_type_id}`}
-                      checked={isChecked}
-                      disabled={pkgDisabled}
-                      onChange={() => handleEditPackageToggle(pkg)}
-                    />
-                    <label
-                      className="form-check-label"
-                      htmlFor={`edit_pkg_${pkg.package_type_id}`}
-                      style={{ cursor: pkgDisabled ? "not-allowed" : "pointer" }}
+                  <div key={pkg.package_type_id} className="col-12 col-md-6">
+                    <div
+                      onClick={() => handleEditPackageToggle(pkg)}
+                      className="p-2 px-3 rounded-3 h-100"
+                      style={{
+                        cursor: "pointer",
+                        border: isChecked ? "1.5px solid #24695c" : "1px solid #e2e8f0",
+                        backgroundColor: isChecked ? "#ecfdf5" : "#ffffff",
+                        transition: "all 0.15s ease",
+                      }}
                     >
-                      <span className="fw-semibold text-dark">{pkg.package_name}</span>
-                      {pkg.original_amount && (
-                        <span className="text-muted ms-1 small">(₹{pkg.original_amount})</span>
+                      <div className="d-flex align-items-start justify-content-between gap-2">
+                        <div className="d-flex align-items-start gap-2" style={{ minWidth: 0 }}>
+                          <input
+                            type="checkbox"
+                            className="form-check-input mt-1 flex-shrink-0"
+                            id={`edit_pkg_${pkg.package_type_id}`}
+                            checked={isChecked}
+                            onChange={() => {}}
+                            style={{ cursor: "pointer" }}
+                          />
+                          <span className="fw-semibold text-dark" style={{ fontSize: "13.5px", lineHeight: 1.35 }}>
+                            {pkg.package_name}
+                          </span>
+                        </div>
+                        {pkg.original_amount && (
+                          <span
+                            className="badge flex-shrink-0"
+                            style={{
+                              backgroundColor: isChecked ? "#24695c" : "#f1f5f9",
+                              color: isChecked ? "#ffffff" : "#334155",
+                              fontWeight: 600,
+                              fontSize: "11.5px",
+                              padding: "4px 8px",
+                            }}
+                          >
+                            ₹{pkg.original_amount}
+                          </span>
+                        )}
+                      </div>
+                      {pkg.package_description && (
+                        <div
+                          style={{
+                            paddingLeft: "24px",
+                            marginTop: "5px",
+                            fontSize: "12.5px",
+                            lineHeight: "1.45",
+                            color: "#475569",
+                            whiteSpace: "pre-wrap",
+                            wordBreak: "break-word",
+                          }}
+                        >
+                          {pkg.package_description}
+                        </div>
                       )}
-                    </label>
+                    </div>
                   </div>
                 );
               })}
