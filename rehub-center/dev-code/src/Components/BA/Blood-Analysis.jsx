@@ -549,11 +549,31 @@ const BloodAnalysis = () => {
 
     // SLA calculation helper (48h for sample collection, 72h for report upload)
     const getSLAInfo = (row) => {
+      const parseSlaTime = (val) => {
+        if (!val) return null;
+        const str = String(val).trim();
+        // Date-only string (e.g. "2026-12-13") or midnight UTC date string from date_of_assessment
+        const dateOnlyMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})(?:T00:00:00(?:\.000)?Z)?$/);
+        if (dateOnlyMatch) {
+          const [, y, m, d] = dateOnlyMatch;
+          const now = new Date();
+          const isToday =
+            now.getFullYear() === Number(y) &&
+            now.getMonth() + 1 === Number(m) &&
+            now.getDate() === Number(d);
+          if (isToday) return Date.now();
+          return new Date(Number(y), Number(m) - 1, Number(d)).getTime();
+        }
+        const ts = new Date(str).getTime();
+        return Number.isNaN(ts) ? null : ts;
+      };
+
       const s = row.status || "Scheduled";
       if (s === "Scheduled") {
-        const dateRef = row.date_of_assessment || row.created_at;
-        if (!dateRef) return { isOverdue: false, text: "48h SLA Active", hours: 0, color: "warning" };
-        const hours = Math.max(0, Math.floor((Date.now() - new Date(dateRef).getTime()) / 3600000));
+        const dateRef = row.created_at || row.updated_at || row.date_of_assessment;
+        const refMs = parseSlaTime(dateRef);
+        if (!refMs) return { isOverdue: false, text: "Pending (0h/48h)", hours: 0, color: "warning" };
+        const hours = Math.max(0, Math.floor((Date.now() - refMs) / 3600000));
         const isOverdue = hours > 48;
         return {
           isOverdue,
@@ -564,8 +584,9 @@ const BloodAnalysis = () => {
       }
       if (s === "Sample_Collected") {
         const dateRef = row.sample_collection_time || row.updated_at || row.created_at;
-        if (!dateRef) return { isOverdue: false, text: "72h SLA Active", hours: 0, color: "info" };
-        const hours = Math.max(0, Math.floor((Date.now() - new Date(dateRef).getTime()) / 3600000));
+        const refMs = parseSlaTime(dateRef);
+        if (!refMs) return { isOverdue: false, text: "Pending (0h/72h)", hours: 0, color: "info" };
+        const hours = Math.max(0, Math.floor((Date.now() - refMs) / 3600000));
         const isOverdue = hours > 72;
         return {
           isOverdue,
@@ -4878,18 +4899,6 @@ const SubmitBAReadmissionFormHandler = async (e) => {
                     >
                       <Plus size={13} />
                       {getTranslation("Lab Test", lang)}
-                    </Button>
-                    <Button
-                      color="primary"
-                      size="sm"
-                      onClick={() => {
-                        setQuickPatientModalOpen(false);
-                        handleOpenObservationModal(patient);
-                      }}
-                      className="d-flex align-items-center gap-1"
-                    >
-                      <Heart size={13} />
-                      {getTranslation("Record Vitals", lang)}
                     </Button>
                   </div>
                 </div>
