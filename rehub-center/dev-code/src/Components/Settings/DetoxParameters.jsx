@@ -150,12 +150,49 @@ const DetoxParameters = () => {
       scores:
         param.scores && param.scores.length > 0
           ? param.scores.map((s) => ({
-              score: String(s.score !== undefined ? s.score : s.min_score || 0),
+              id: s.id,
+              min_score: s.min_score,
+              max_score: s.max_score,
+              severity: s.severity,
+              score: String(s.score !== undefined ? s.score : s.min_score ?? 0),
               description: s.description || "",
             }))
           : [{ score: "0", description: "" }],
     });
     setEditModalOpen(true);
+  };
+
+  // Check if a score row duplicates another row in the form (or an existing active band for the same substance)
+  const getDuplicateScoreError = (scoresList, idx, subId, isEdit) => {
+    const raw = String(scoresList[idx]?.score ?? "").trim();
+    if (raw === "") return "";
+    const num = Number(raw);
+    if (!Number.isFinite(num)) return "";
+
+    const hasLocalDuplicate = scoresList.some((row, i) => {
+      if (i === idx) return false;
+      const otherRaw = String(row?.score ?? "").trim();
+      if (otherRaw === "") return false;
+      return Number(otherRaw) === num;
+    });
+    if (hasLocalDuplicate) {
+      return getTranslation("This score is already exist / यह स्कोर पहले से मौजूद है", lang);
+    }
+
+    if (!isEdit && subId) {
+      const existingForSub = parameters.filter((p) => String(p.sub_id) === String(subId));
+      const existsInDb = existingForSub.some((p) =>
+        (p.scores || []).some((s) => {
+          const min = Number(s.min_score ?? s.score);
+          const max = Number(s.max_score ?? s.score);
+          return Number.isFinite(min) && Number.isFinite(max) && num >= min && num <= max;
+        })
+      );
+      if (existsInDb) {
+        return getTranslation("This score is already exist / यह स्कोर पहले से मौजूद है", lang);
+      }
+    }
+    return "";
   };
 
   // Open View Modal
@@ -195,6 +232,12 @@ const DetoxParameters = () => {
     setFormData((prev) => {
       const nextScores = [...prev.scores];
       nextScores[index] = { ...nextScores[index], [field]: value };
+      if (field === "score" && String(value).trim() !== "") {
+        const dupErr = getDuplicateScoreError(nextScores, index, prev.sub_id, editModalOpen);
+        if (dupErr) {
+          toast.error(dupErr, { toastId: `dup_score_${value}` });
+        }
+      }
       return { ...prev, scores: nextScores };
     });
   };
@@ -210,6 +253,15 @@ const DetoxParameters = () => {
       toast.warning(
         getTranslation("Assessment Parameter name is required / पैरामीटर का नाम आवश्यक है", lang)
       );
+      return;
+    }
+
+    // Validate duplicate score values before sending
+    const duplicateIdx = formData.scores.findIndex((_, idx) =>
+      Boolean(getDuplicateScoreError(formData.scores, idx, formData.sub_id, false))
+    );
+    if (duplicateIdx !== -1) {
+      toast.error(getTranslation("This score is already exist / यह स्कोर पहले से मौजूद है", lang));
       return;
     }
 
@@ -265,6 +317,15 @@ const DetoxParameters = () => {
     }
     if (!currentParam) return;
 
+    // Validate duplicate score values before sending
+    const duplicateIdx = formData.scores.findIndex((_, idx) =>
+      Boolean(getDuplicateScoreError(formData.scores, idx, formData.sub_id, true))
+    );
+    if (duplicateIdx !== -1) {
+      toast.error(getTranslation("This score is already exist / यह स्कोर पहले से मौजूद है", lang));
+      return;
+    }
+
     const validScores = formData.scores.filter(
       (s) => s.score !== "" && s.description.trim() !== ""
     );
@@ -276,19 +337,26 @@ const DetoxParameters = () => {
     setIsSubmitting(true);
     const branchId = isSuperAdmin ? selectedBranch || 1 : selectedBranch;
     try {
-      await updateAssessmentParameter(
+      const result = await updateAssessmentParameter(
         currentParam.id,
         {
           sub_id: formData.sub_id,
           parameter_name: formData.parameter_name.trim(),
           scores: validScores,
+          originalScores: currentParam.scores || [],
         },
         branchId
       );
 
-      toast.success(
-        getTranslation("Parameter updated successfully / पैरामीटर सफलतापूर्वक अपडेट किया गया", lang)
-      );
+      if (result?.changed === false) {
+        toast.info(
+          getTranslation("No changes detected to update / अपडेट करने के लिए कोई बदलाव नहीं मिला", lang)
+        );
+      } else {
+        toast.success(
+          getTranslation("Parameter updated successfully / पैरामीटर सफलतापूर्वक अपडेट किया गया", lang)
+        );
+      }
       setEditModalOpen(false);
       loadData();
     } catch (err) {
@@ -670,8 +738,10 @@ const DetoxParameters = () => {
                   </Col>
                 </Row>
 
-                {formData.scores.map((row, idx) => (
-                  <Row key={idx} className="g-2 mb-2 align-items-center">
+                {formData.scores.map((row, idx) => {
+                  const dupErr = getDuplicateScoreError(formData.scores, idx, formData.sub_id, false);
+                  return (
+                  <Row key={idx} className="g-2 mb-2 align-items-start">
                     {/* Score Value Input */}
                     <Col xs={3} sm={2}>
                       <Input
@@ -679,11 +749,17 @@ const DetoxParameters = () => {
                         min="0"
                         max="20"
                         required
+                        invalid={Boolean(dupErr)}
                         placeholder="0, 1, 2..."
                         value={row.score}
                         onChange={(e) => handleScoreChange(idx, "score", e.target.value)}
                         style={{ borderRadius: "6px", fontWeight: "bold" }}
                       />
+                      {dupErr && (
+                        <div className="text-danger mt-1" style={{ fontSize: "11px", lineHeight: 1.2 }}>
+                          {dupErr}
+                        </div>
+                      )}
                     </Col>
 
                     {/* Description Input */}
@@ -732,7 +808,8 @@ const DetoxParameters = () => {
                       </div>
                     </Col>
                   </Row>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </ModalBody>
@@ -860,18 +937,26 @@ const DetoxParameters = () => {
                   </Col>
                 </Row>
 
-                {formData.scores.map((row, idx) => (
-                  <Row key={idx} className="g-2 mb-2 align-items-center">
+                {formData.scores.map((row, idx) => {
+                  const dupErr = getDuplicateScoreError(formData.scores, idx, formData.sub_id, true);
+                  return (
+                  <Row key={row.id || `new_${idx}`} className="g-2 mb-2 align-items-start">
                     <Col xs={3} sm={2}>
                       <Input
                         type="number"
                         min="0"
                         max="20"
                         required
+                        invalid={Boolean(dupErr)}
                         value={row.score}
                         onChange={(e) => handleScoreChange(idx, "score", e.target.value)}
                         style={{ borderRadius: "6px", fontWeight: "bold" }}
                       />
+                      {dupErr && (
+                        <div className="text-danger mt-1" style={{ fontSize: "11px", lineHeight: 1.2 }}>
+                          {dupErr}
+                        </div>
+                      )}
                     </Col>
                     <Col xs={7} sm={8}>
                       <Input
@@ -912,7 +997,8 @@ const DetoxParameters = () => {
                       </div>
                     </Col>
                   </Row>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </ModalBody>

@@ -130,6 +130,32 @@ export const fetchAssessmentParameters = async (branchId = 1, subId = "", search
 };
 
 /**
+ * Parse a score row into numeric { min_score, max_score } safely (handles 0 and "1-3" ranges)
+ */
+const parseScoreBounds = (row) => {
+  const raw = row?.score !== undefined && row?.score !== "" ? String(row.score).trim() : "";
+  if (raw.includes("-")) {
+    const [a, b] = raw.split("-").map((v) => Number(v.trim()));
+    const min_score = Number.isFinite(a) ? a : 0;
+    const max_score = Number.isFinite(b) ? b : min_score;
+    return { min_score, max_score };
+  }
+  const minVal =
+    raw !== "" && Number.isFinite(Number(raw))
+      ? Number(raw)
+      : Number.isFinite(Number(row?.min_score))
+      ? Number(row.min_score)
+      : 0;
+  const maxVal =
+    raw !== "" && Number.isFinite(Number(raw))
+      ? Number(raw)
+      : Number.isFinite(Number(row?.max_score))
+      ? Number(row.max_score)
+      : minVal;
+  return { min_score: minVal, max_score: maxVal };
+};
+
+/**
  * Create a new Assessment Parameter (Posts all score bands directly to DB API)
  * @param {Object} data { sub_id, parameter_name, scores: [{ score, description, severity }] }
  * @param {number|string} branchId
@@ -140,8 +166,7 @@ export const createAssessmentParameter = async (data, branchId = 1) => {
   const createdBands = [];
 
   for (const row of data.scores) {
-    const minVal = Number(row.score !== undefined ? row.score : row.min_score) || 0;
-    const maxVal = Number(row.max_score !== undefined ? row.max_score : row.score) || minVal;
+    const { min_score: minVal, max_score: maxVal } = parseScoreBounds(row);
     const severityVal = row.severity || getScoreSeverity(minVal);
 
     const payload = {
@@ -152,10 +177,6 @@ export const createAssessmentParameter = async (data, branchId = 1) => {
       description: row.description ? row.description.trim() : "",
     };
 
-    if (data.parameter_name) {
-      payload.parameter_name = data.parameter_name.trim();
-    }
-
     const res = await fetch(
       `${BASE_URL}/api/detoxification-ciwa-scoring?branch_id=${targetBranch}`,
       {
@@ -165,7 +186,7 @@ export const createAssessmentParameter = async (data, branchId = 1) => {
       }
     );
 
-    const json = await res.json();
+    const json = await res.json().catch(() => ({}));
     if (!res.ok) {
       const errMsg = json.error || json.message || "Failed to create CIWA scoring band in DB";
       throw new Error(errMsg);
@@ -178,60 +199,127 @@ export const createAssessmentParameter = async (data, branchId = 1) => {
 
 /**
  * Update an existing Assessment Parameter via DB API
+ * - Step 1: Soft-DELETE any removed bands (DELETE /:id)
+ * - Step 2: PUT only changed existing bands (avoids 409 on unchanged bands)
+ * - Step 3: POST newly added bands and surface 409 / validation errors
  * @param {number|string} id
- * @param {Object} data { sub_id, parameter_name, scores: [...] }
+ * @param {Object} data { sub_id, parameter_name, scores: [...], originalScores?: [...] }
  * @param {number|string} branchId
  * @returns {Promise<Object>}
  */
 export const updateAssessmentParameter = async (id, data, branchId = 1) => {
   const targetBranch = branchId || 1;
+  const originalScores = Array.isArray(data.originalScores) ? data.originalScores : [];
+  const originalById = new Map(
+    originalScores
+      .filter((s) => s && s.id !== undefined && s.id !== null)
+      .map((s) => [String(s.id), s])
+  );
 
-  for (const row of data.scores) {
-    const minVal = Number(row.score !== undefined ? row.score : row.min_score) || 0;
-    const maxVal = Number(row.max_score !== undefined ? row.max_score : row.score) || minVal;
-    const severityVal = row.severity || getScoreSeverity(minVal);
+  // Step 1: Soft-delete any score bands removed from the form FIRST so freed scores can be re-added
+  const keptIds = new Set(
+    (data.scores || [])
+      .filter((r) => r && r.id !== undefined && r.id !== null)
+      .map((r) => String(r.id))
+  );
 
-    if (row.id) {
-      // Update existing band
-      const res = await fetch(
-        `${BASE_URL}/api/detoxification-ciwa-scoring/${row.id}?branch_id=${targetBranch}`,
+  let changeCount = 0;
+
+  for (const [origId] of originalById.entries()) {
+    if (!keptIds.has(origId)) {
+      const delRes = await fetch(
+        `${BASE_URL}/api/detoxification-ciwa-scoring/${origId}?branch_id=${targetBranch}`,
         {
-          method: "PUT",
+          method: "DELETE",
           headers: getAuthHeaders(),
-          body: JSON.stringify({
-            min_score: minVal,
-            max_score: maxVal,
-            severity: severityVal,
-            description: row.description ? row.description.trim() : "",
-            parameter_name: data.parameter_name ? data.parameter_name.trim() : undefined,
-          }),
         }
       );
-      if (!res.ok) {
-        const json = await res.json();
-        throw new Error(json.error || json.message || "Failed to update band");
+      if (!delRes.ok && delRes.status !== 404) {
+        const delJson = await delRes.json().catch(() => ({}));
+        throw new Error(delJson.error || delJson.message || "Failed to delete removed score band");
       }
-    } else {
-      // Create newly added row
-      await fetch(
-        `${BASE_URL}/api/detoxification-ciwa-scoring?branch_id=${targetBranch}`,
-        {
-          method: "POST",
-          headers: getAuthHeaders(),
-          body: JSON.stringify({
-            sub_id: Number(data.sub_id),
-            min_score: minVal,
-            max_score: maxVal,
-            severity: severityVal,
-            description: row.description ? row.description.trim() : "",
-            parameter_name: data.parameter_name ? data.parameter_name.trim() : undefined,
-          }),
-        }
-      );
+      changeCount += 1;
     }
   }
 
-  return { success: true };
+  // Step 2: Update changed existing rows (PUT)
+  for (const row of data.scores) {
+    if (!row.id) continue;
+    const { min_score: minVal, max_score: maxVal } = parseScoreBounds(row);
+    const nextDesc = row.description ? row.description.trim() : "";
+    const orig = originalById.get(String(row.id));
+
+    const origMin = orig ? parseScoreBounds(orig).min_score : null;
+    const origMax = orig ? parseScoreBounds(orig).max_score : null;
+    const origDesc = orig ? String(orig.description || "").trim() : "";
+    const origSeverity = orig ? String(orig.severity || getScoreSeverity(origMin)) : "";
+    const nextSeverity =
+      orig && origMin === minVal && origMax === maxVal
+        ? origSeverity
+        : row.severity || getScoreSeverity(minVal);
+
+    const rangeChanged = origMin !== minVal || origMax !== maxVal;
+    const severityChanged = origSeverity !== nextSeverity;
+    const descChanged = origDesc !== nextDesc;
+
+    // Skip unchanged rows (backend returns 409 "This score is already exist" if nothing changed)
+    if (orig && !rangeChanged && !severityChanged && !descChanged) {
+      continue;
+    }
+
+    const putPayload =
+      !rangeChanged && !severityChanged && descChanged
+        ? { description: nextDesc }
+        : {
+            min_score: minVal,
+            max_score: maxVal,
+            severity: nextSeverity,
+            description: nextDesc,
+          };
+
+    const res = await fetch(
+      `${BASE_URL}/api/detoxification-ciwa-scoring/${row.id}?branch_id=${targetBranch}`,
+      {
+        method: "PUT",
+        headers: getAuthHeaders(),
+        body: JSON.stringify(putPayload),
+      }
+    );
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(json.error || json.message || "Failed to update score band");
+    }
+    changeCount += 1;
+  }
+
+  // Step 3: Create newly added rows (POST)
+  for (const row of data.scores) {
+    if (row.id) continue;
+    const { min_score: minVal, max_score: maxVal } = parseScoreBounds(row);
+    const severityVal = row.severity || getScoreSeverity(minVal);
+
+    const res = await fetch(
+      `${BASE_URL}/api/detoxification-ciwa-scoring?branch_id=${targetBranch}`,
+      {
+        method: "POST",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          sub_id: Number(data.sub_id),
+          min_score: minVal,
+          max_score: maxVal,
+          severity: severityVal,
+          description: row.description ? row.description.trim() : "",
+        }),
+      }
+    );
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(json.error || json.message || "This score is already exist");
+    }
+    changeCount += 1;
+  }
+
+  return { success: true, changed: changeCount > 0 };
 };
 
 /**
