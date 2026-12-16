@@ -162,12 +162,15 @@ const DetoxParameters = () => {
     setEditModalOpen(true);
   };
 
-  // Check if a score row duplicates another row in the form (or an existing active band for the same substance)
-  const getDuplicateScoreError = (scoresList, idx, subId, isEdit) => {
+  // Check if a score row duplicates another row inside the same parameter (or is negative)
+  const getDuplicateScoreError = (scoresList, idx) => {
     const raw = String(scoresList[idx]?.score ?? "").trim();
     if (raw === "") return "";
     const num = Number(raw);
     if (!Number.isFinite(num)) return "";
+    if (num < 0 || !Number.isInteger(num)) {
+      return getTranslation("Score must be a whole number >= 0", lang);
+    }
 
     const hasLocalDuplicate = scoresList.some((row, i) => {
       if (i === idx) return false;
@@ -176,22 +179,9 @@ const DetoxParameters = () => {
       return Number(otherRaw) === num;
     });
     if (hasLocalDuplicate) {
-      return getTranslation("This score is already exist / यह स्कोर पहले से मौजूद है", lang);
+      return getTranslation("Duplicate score_value is not allowed / यह स्कोर पहले से मौजूद है", lang);
     }
 
-    if (!isEdit && subId) {
-      const existingForSub = parameters.filter((p) => String(p.sub_id) === String(subId));
-      const existsInDb = existingForSub.some((p) =>
-        (p.scores || []).some((s) => {
-          const min = Number(s.min_score ?? s.score);
-          const max = Number(s.max_score ?? s.score);
-          return Number.isFinite(min) && Number.isFinite(max) && num >= min && num <= max;
-        })
-      );
-      if (existsInDb) {
-        return getTranslation("This score is already exist / यह स्कोर पहले से मौजूद है", lang);
-      }
-    }
     return "";
   };
 
@@ -870,7 +860,7 @@ const DetoxParameters = () => {
           </ModalHeader>
 
           <ModalBody className="p-4">
-            {/* Substance */}
+            {/* Substance (locked on edit per API spec) */}
             <div className="mb-3">
               <Label className="fw-bold text-dark">
                 {getTranslation("Substance / पदार्थ", lang)} <span className="text-danger">*</span>
@@ -878,9 +868,9 @@ const DetoxParameters = () => {
               <Input
                 type="select"
                 required
+                disabled
                 value={formData.sub_id}
-                onChange={(e) => setFormData({ ...formData, sub_id: e.target.value })}
-                style={{ borderRadius: "8px", height: "42px" }}
+                style={{ borderRadius: "8px", height: "42px", backgroundColor: "#f1f5f9" }}
               >
                 {substances.map((s) => (
                   <option key={s.id || s.sub_id} value={s.id || s.sub_id}>

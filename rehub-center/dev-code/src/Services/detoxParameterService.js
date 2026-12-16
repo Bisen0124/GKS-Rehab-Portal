@@ -1,12 +1,13 @@
 /**
- * Detoxification Assessment Parameters & CIWA Scoring API Service
+ * Detoxification Assessment Parameters API Service
  * 100% LIVE BACKEND DB API ONLY
- * Base URL: https://gks-yjdc.onrender.com/api/detoxification-ciwa-scoring
+ * Base URL: https://gks-yjdc.onrender.com/api/detoxification-assessment-parameters
  */
 
 import { fetchActiveDetoxSubstances } from "./detoxSubstanceService";
 
 const BASE_URL = "https://gks-yjdc.onrender.com";
+const API_PATH = `${BASE_URL}/api/detoxification-assessment-parameters`;
 
 const getAuthHeaders = () => {
   const token = localStorage.getItem("Authorization") || "";
@@ -28,18 +29,76 @@ export const getScoreSeverity = (score) => {
 };
 
 /**
- * Fetch all Assessment Parameters directly from Backend DB API
- * @param {number|string} branchId
- * @param {string} subId
- * @param {string} search
- * @returns {Promise<Array>}
+ * Normalize raw score array from API ({ score_value, criteria_desc }) into UI-friendly shape
+ */
+const normalizeScores = (rawScore) => {
+  let list = rawScore;
+  if (typeof list === "string") {
+    try {
+      list = JSON.parse(list);
+    } catch {
+      list = [];
+    }
+  }
+  if (!Array.isArray(list)) return [];
+
+  return list
+    .map((item) => {
+      const val = Number(
+        item.score_value !== undefined
+          ? item.score_value
+          : item.score !== undefined
+          ? item.score
+          : item.min_score ?? 0
+      );
+      const desc = String(
+        item.criteria_desc !== undefined
+          ? item.criteria_desc
+          : item.description ?? ""
+      ).trim();
+      return {
+        score: val,
+        score_value: val,
+        min_score: val,
+        max_score: val,
+        severity: getScoreSeverity(val),
+        description: desc,
+        criteria_desc: desc,
+      };
+    })
+    .sort((a, b) => a.score_value - b.score_value);
+};
+
+/**
+ * Convert UI score rows into API payload array: [{ score_value: <int>, criteria_desc: "<text>" }]
+ */
+const toApiScoreArray = (scores = []) =>
+  scores
+    .filter((s) => s && String(s.score ?? s.score_value ?? "").trim() !== "" && String(s.description ?? s.criteria_desc ?? "").trim() !== "")
+    .map((s) => ({
+      score_value: Math.trunc(Number(s.score !== undefined ? s.score : s.score_value)),
+      criteria_desc: String(s.description !== undefined ? s.description : s.criteria_desc || "").trim(),
+    }))
+    .sort((a, b) => a.score_value - b.score_value);
+
+const extractApiError = (json, fallback) => {
+  if (json?.details && Array.isArray(json.details) && json.details.length > 0) {
+    return json.details.map((d) => d.message || d).join(", ");
+  }
+  return json?.error || json?.message || fallback;
+};
+
+/**
+ * 2) Get All Active Assessment Parameters
+ * GET /api/detoxification-assessment-parameters?branch_id=<id>&sub_id=...&search=...
  */
 export const fetchAssessmentParameters = async (branchId = 1, subId = "", search = "") => {
   const targetBranch = branchId || 1;
-  const subParam = subId && subId !== "all" ? `&sub_id=${subId}` : "";
-  const searchParam = search ? `&search=${encodeURIComponent(search)}` : "";
+  const params = new URLSearchParams({ branch_id: String(targetBranch) });
+  if (subId && subId !== "all") params.append("sub_id", String(subId));
+  if (search && search.trim()) params.append("search", search.trim());
 
-  // 1. Fetch active substances to map substance names
+  // Fetch active substances as fallback map for substance_name
   const subMap = {};
   try {
     const subs = await fetchActiveDetoxSubstances(targetBranch);
@@ -52,306 +111,151 @@ export const fetchAssessmentParameters = async (branchId = 1, subId = "", search
     // ignore
   }
 
-  // 2. Fetch live CIWA scoring bands directly from backend DB API
   try {
-    const res = await fetch(
-      `${BASE_URL}/api/detoxification-ciwa-scoring?branch_id=${targetBranch}${subParam}${searchParam}`,
-      { headers: getAuthHeaders() }
-    );
+    const res = await fetch(`${API_PATH}?${params.toString()}`, {
+      method: "GET",
+      headers: getAuthHeaders(),
+    });
 
     if (!res.ok) {
       return [];
     }
 
-    const json = await res.json();
-    const bands = json.data || (Array.isArray(json) ? json : []);
+    const json = await res.json().catch(() => ({}));
+    const rows = Array.isArray(json?.data)
+      ? json.data
+      : Array.isArray(json)
+      ? json
+      : [];
 
-    if (!Array.isArray(bands) || bands.length === 0) {
-      return [];
-    }
-
-    // 3. Group live DB bands into assessment parameter groups
-    const groups = {};
-    bands.forEach((band) => {
-      const pName =
-        band.parameter_name ||
-        band.name ||
-        subMap[String(band.sub_id)] ||
-        `Parameter #${band.id}`;
-
-      const groupKey = band.parameter_name
-        ? `${band.sub_id}_${band.parameter_name}`
-        : `${band.sub_id}_${pName}`;
-
-      if (!groups[groupKey]) {
-        groups[groupKey] = {
-          id: band.id,
-          sub_id: band.sub_id,
-          substance_name: subMap[String(band.sub_id)] || band.substance_name || `Substance #${band.sub_id}`,
-          parameter_name: pName,
-          scores: [],
-          bandIds: [],
-          isActive: band.isActive !== false,
-        };
-      }
-
-      const scoreDisplay =
-        band.min_score === band.max_score ? band.min_score : `${band.min_score}-${band.max_score}`;
-
-      groups[groupKey].scores.push({
-        id: band.id,
-        score: scoreDisplay,
-        min_score: band.min_score,
-        max_score: band.max_score,
-        severity: band.severity || getScoreSeverity(band.min_score),
-        description: band.description || "",
-      });
-      groups[groupKey].bandIds.push(band.id);
+    return rows.map((row) => {
+      const paramName = row.assessment_parameter || row.parameter_name || "";
+      return {
+        id: row.id,
+        sub_id: row.sub_id,
+        substance_name:
+          row.substance_name ||
+          subMap[String(row.sub_id)] ||
+          `Substance #${row.sub_id}`,
+        parameter_name: paramName,
+        assessment_parameter: paramName,
+        scores: normalizeScores(row.score),
+        branch_id: row.branch_id,
+        branch_name: row.branch_name || "",
+        isActive: row.isActive !== 0 && row.isActive !== false,
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+      };
     });
-
-    let result = Object.values(groups);
-
-    // Apply client-side search filter if needed
-    if (search) {
-      const q = search.toLowerCase();
-      result = result.filter(
-        (item) =>
-          item.parameter_name.toLowerCase().includes(q) ||
-          item.substance_name.toLowerCase().includes(q) ||
-          item.scores.some((sc) => sc.description.toLowerCase().includes(q))
-      );
-    }
-
-    return result;
   } catch (err) {
-    console.error("Error fetching live CIWA scoring bands from DB API:", err);
+    console.error("Error fetching assessment parameters:", err);
     return [];
   }
 };
 
 /**
- * Parse a score row into numeric { min_score, max_score } safely (handles 0 and "1-3" ranges)
- */
-const parseScoreBounds = (row) => {
-  const raw = row?.score !== undefined && row?.score !== "" ? String(row.score).trim() : "";
-  if (raw.includes("-")) {
-    const [a, b] = raw.split("-").map((v) => Number(v.trim()));
-    const min_score = Number.isFinite(a) ? a : 0;
-    const max_score = Number.isFinite(b) ? b : min_score;
-    return { min_score, max_score };
-  }
-  const minVal =
-    raw !== "" && Number.isFinite(Number(raw))
-      ? Number(raw)
-      : Number.isFinite(Number(row?.min_score))
-      ? Number(row.min_score)
-      : 0;
-  const maxVal =
-    raw !== "" && Number.isFinite(Number(raw))
-      ? Number(raw)
-      : Number.isFinite(Number(row?.max_score))
-      ? Number(row.max_score)
-      : minVal;
-  return { min_score: minVal, max_score: maxVal };
-};
-
-/**
- * Create a new Assessment Parameter (Posts all score bands directly to DB API)
- * @param {Object} data { sub_id, parameter_name, scores: [{ score, description, severity }] }
- * @param {number|string} branchId
- * @returns {Promise<Array>}
+ * 1) Create Assessment Parameter
+ * POST /api/detoxification-assessment-parameters?branch_id=<id>
+ * Payload: { sub_id, assessment_parameter, score: [{ score_value, criteria_desc }] }
  */
 export const createAssessmentParameter = async (data, branchId = 1) => {
   const targetBranch = branchId || 1;
-  const createdBands = [];
+  const payload = {
+    sub_id: Number(data.sub_id),
+    assessment_parameter: String(
+      data.assessment_parameter || data.parameter_name || ""
+    ).trim(),
+    score: toApiScoreArray(data.scores || data.score),
+  };
 
-  for (const row of data.scores) {
-    const { min_score: minVal, max_score: maxVal } = parseScoreBounds(row);
-    const severityVal = row.severity || getScoreSeverity(minVal);
+  const res = await fetch(`${API_PATH}?branch_id=${targetBranch}`, {
+    method: "POST",
+    headers: getAuthHeaders(),
+    body: JSON.stringify(payload),
+  });
 
-    const payload = {
-      sub_id: Number(data.sub_id),
-      min_score: minVal,
-      max_score: maxVal,
-      severity: severityVal,
-      description: row.description ? row.description.trim() : "",
-    };
-
-    const res = await fetch(
-      `${BASE_URL}/api/detoxification-ciwa-scoring?branch_id=${targetBranch}`,
-      {
-        method: "POST",
-        headers: getAuthHeaders(),
-        body: JSON.stringify(payload),
-      }
-    );
-
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      const errMsg = json.error || json.message || "Failed to create CIWA scoring band in DB";
-      throw new Error(errMsg);
-    }
-    createdBands.push(json.data || json);
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(extractApiError(json, "Failed to create assessment parameter"));
   }
 
-  return createdBands;
+  return json.data || json;
 };
 
 /**
- * Update an existing Assessment Parameter via DB API
- * - Step 1: Soft-DELETE any removed bands (DELETE /:id)
- * - Step 2: PUT only changed existing bands (avoids 409 on unchanged bands)
- * - Step 3: POST newly added bands and surface 409 / validation errors
- * @param {number|string} id
- * @param {Object} data { sub_id, parameter_name, scores: [...], originalScores?: [...] }
- * @param {number|string} branchId
- * @returns {Promise<Object>}
+ * 5/6/7) Update Assessment Parameter
+ * PUT /api/detoxification-assessment-parameters/:id?branch_id=<id>
+ * Payload: { assessment_parameter, score: [{ score_value, criteria_desc }] }
+ * Note: sub_id cannot be changed; score is replaced as a whole.
  */
 export const updateAssessmentParameter = async (id, data, branchId = 1) => {
   const targetBranch = branchId || 1;
-  const originalScores = Array.isArray(data.originalScores) ? data.originalScores : [];
-  const originalById = new Map(
-    originalScores
-      .filter((s) => s && s.id !== undefined && s.id !== null)
-      .map((s) => [String(s.id), s])
-  );
+  const payload = {};
 
-  // Step 1: Soft-delete any score bands removed from the form FIRST so freed scores can be re-added
-  const keptIds = new Set(
-    (data.scores || [])
-      .filter((r) => r && r.id !== undefined && r.id !== null)
-      .map((r) => String(r.id))
-  );
+  const nextName = String(
+    data.assessment_parameter || data.parameter_name || ""
+  ).trim();
+  const nextScore = toApiScoreArray(data.scores || data.score);
 
-  let changeCount = 0;
-
-  for (const [origId] of originalById.entries()) {
-    if (!keptIds.has(origId)) {
-      const delRes = await fetch(
-        `${BASE_URL}/api/detoxification-ciwa-scoring/${origId}?branch_id=${targetBranch}`,
-        {
-          method: "DELETE",
-          headers: getAuthHeaders(),
-        }
-      );
-      if (!delRes.ok && delRes.status !== 404) {
-        const delJson = await delRes.json().catch(() => ({}));
-        throw new Error(delJson.error || delJson.message || "Failed to delete removed score band");
-      }
-      changeCount += 1;
-    }
+  if (nextName) {
+    payload.assessment_parameter = nextName;
+  }
+  if (nextScore.length > 0) {
+    payload.score = nextScore;
   }
 
-  // Step 2: Update changed existing rows (PUT)
-  for (const row of data.scores) {
-    if (!row.id) continue;
-    const { min_score: minVal, max_score: maxVal } = parseScoreBounds(row);
-    const nextDesc = row.description ? row.description.trim() : "";
-    const orig = originalById.get(String(row.id));
+  const res = await fetch(`${API_PATH}/${id}?branch_id=${targetBranch}`, {
+    method: "PUT",
+    headers: getAuthHeaders(),
+    body: JSON.stringify(payload),
+  });
 
-    const origMin = orig ? parseScoreBounds(orig).min_score : null;
-    const origMax = orig ? parseScoreBounds(orig).max_score : null;
-    const origDesc = orig ? String(orig.description || "").trim() : "";
-    const origSeverity = orig ? String(orig.severity || getScoreSeverity(origMin)) : "";
-    const nextSeverity =
-      orig && origMin === minVal && origMax === maxVal
-        ? origSeverity
-        : row.severity || getScoreSeverity(minVal);
-
-    const rangeChanged = origMin !== minVal || origMax !== maxVal;
-    const severityChanged = origSeverity !== nextSeverity;
-    const descChanged = origDesc !== nextDesc;
-
-    // Skip unchanged rows (backend returns 409 "This score is already exist" if nothing changed)
-    if (orig && !rangeChanged && !severityChanged && !descChanged) {
-      continue;
-    }
-
-    const putPayload =
-      !rangeChanged && !severityChanged && descChanged
-        ? { description: nextDesc }
-        : {
-            min_score: minVal,
-            max_score: maxVal,
-            severity: nextSeverity,
-            description: nextDesc,
-          };
-
-    const res = await fetch(
-      `${BASE_URL}/api/detoxification-ciwa-scoring/${row.id}?branch_id=${targetBranch}`,
-      {
-        method: "PUT",
-        headers: getAuthHeaders(),
-        body: JSON.stringify(putPayload),
-      }
-    );
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      throw new Error(json.error || json.message || "Failed to update score band");
-    }
-    changeCount += 1;
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(extractApiError(json, "Failed to update assessment parameter"));
   }
 
-  // Step 3: Create newly added rows (POST)
-  for (const row of data.scores) {
-    if (row.id) continue;
-    const { min_score: minVal, max_score: maxVal } = parseScoreBounds(row);
-    const severityVal = row.severity || getScoreSeverity(minVal);
-
-    const res = await fetch(
-      `${BASE_URL}/api/detoxification-ciwa-scoring?branch_id=${targetBranch}`,
-      {
-        method: "POST",
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          sub_id: Number(data.sub_id),
-          min_score: minVal,
-          max_score: maxVal,
-          severity: severityVal,
-          description: row.description ? row.description.trim() : "",
-        }),
-      }
-    );
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      throw new Error(json.error || json.message || "This score is already exist");
-    }
-    changeCount += 1;
-  }
-
-  return { success: true, changed: changeCount > 0 };
+  return json.data || json;
 };
 
 /**
- * Delete an Assessment Parameter (Deletes its scoring bands directly from DB API)
- * @param {Object|number|string} paramOrId
- * @param {number|string} branchId
- * @returns {Promise<Object>}
+ * 8) Restore Deleted Assessment Parameter
+ * PUT /api/detoxification-assessment-parameters/:id?branch_id=<id>
+ * Payload: { isActive: true }
+ */
+export const restoreAssessmentParameter = async (id, branchId = 1) => {
+  const targetBranch = branchId || 1;
+  const res = await fetch(`${API_PATH}/${id}?branch_id=${targetBranch}`, {
+    method: "PUT",
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ isActive: true }),
+  });
+
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(extractApiError(json, "Failed to restore assessment parameter"));
+  }
+
+  return json.data || json;
+};
+
+/**
+ * 9) Delete Assessment Parameter (soft delete)
+ * DELETE /api/detoxification-assessment-parameters/:id?branch_id=<id>
  */
 export const deleteAssessmentParameter = async (paramOrId, branchId = 1) => {
   const targetBranch = branchId || 1;
+  const id = typeof paramOrId === "object" && paramOrId !== null ? paramOrId.id : paramOrId;
 
-  // If a full parameter object was passed with bandIds
-  const bandIds =
-    paramOrId && paramOrId.bandIds
-      ? paramOrId.bandIds
-      : paramOrId && paramOrId.scores
-      ? paramOrId.scores.map((s) => s.id).filter(Boolean)
-      : [paramOrId];
+  const res = await fetch(`${API_PATH}/${id}?branch_id=${targetBranch}`, {
+    method: "DELETE",
+    headers: getAuthHeaders(),
+  });
 
-  for (const bandId of bandIds) {
-    try {
-      await fetch(
-        `${BASE_URL}/api/detoxification-ciwa-scoring/${bandId}?branch_id=${targetBranch}`,
-        {
-          method: "DELETE",
-          headers: getAuthHeaders(),
-        }
-      );
-    } catch {
-      // ignore individual delete failure
-    }
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(extractApiError(json, "Failed to delete assessment parameter"));
   }
 
-  return { success: true };
+  return json.data || json;
 };
