@@ -812,22 +812,21 @@ const Detoxification = () => {
         if (Array.isArray(customParams) && customParams.length > 0) {
           customParams.forEach((cp) => {
             if (cp.sub_id && cp.scores && cp.scores.length > 0) {
-              const scoringBands = cp.scores.map((sc, scIdx) => ({
-                score_id: sc.id || scIdx + 1,
-                min_score: Number(sc.min_score !== undefined ? sc.min_score : sc.score) || 0,
-                max_score: Number(sc.max_score !== undefined ? sc.max_score : sc.score) || 0,
-                description: sc.description,
-              }));
-              bandsMap[String(cp.sub_id)] = scoringBands;
-              if (cp.substance_name) bandsMap[cp.substance_name.toLowerCase()] = scoringBands;
-              bandsMap[cp.parameter_name.toLowerCase()] = scoringBands;
-
               const sidKey = String(cp.sub_id);
+              const masterParamName = String(cp.assessment_parameter || cp.parameter_name || "").trim();
+              if (!masterParamName) return;
+
               if (!groupedParams[sidKey]) groupedParams[sidKey] = [];
               const sortedOpts = [...cp.scores]
                 .map((sc) => ({
-                  value: Number(sc.min_score !== undefined ? sc.min_score : sc.score) || 0,
-                  label: sc.description || `Score ${sc.score}`,
+                  value: Number(
+                    sc.score_value !== undefined
+                      ? sc.score_value
+                      : sc.min_score !== undefined
+                      ? sc.min_score
+                      : sc.score
+                  ) || 0,
+                  label: sc.criteria_desc || sc.description || `Score ${sc.score}`,
                 }))
                 .sort((a, b) => a.value - b.value);
 
@@ -843,11 +842,14 @@ const Detoxification = () => {
 
               groupedParams[sidKey].push({
                 itemNo: groupedParams[sidKey].length + 1,
-                key: cp.parameter_name
-                  .toLowerCase()
-                  .replace(/[^a-z0-9]+/g, "_")
-                  .replace(/^_|_$/g, "") || `param_${cp.id}`,
-                title: cp.parameter_name,
+                id: cp.id,
+                apiParamName: masterParamName,
+                key:
+                  masterParamName
+                    .toLowerCase()
+                    .replace(/[^a-z0-9]+/g, "_")
+                    .replace(/^_|_$/g, "") || `param_${cp.id}`,
+                title: masterParamName,
                 sub: cp.substance_name ? `(${cp.substance_name})` : "(Live DB Parameter)",
                 options: uniqueOpts.length > 0 ? uniqueOpts : [{ value: 0, label: "Normal / None" }],
               });
@@ -1048,17 +1050,7 @@ const Detoxification = () => {
         };
       }
 
-      // Priority 2: Built-in clinical sample scale template matching the substance name (e.g. Alcohol CIWA-Ar, Cannabis CWAS, Opioids/Drugs COWS, ATS AWQ)
-      if (matchedTemplate) {
-        return {
-          ...matchedTemplate,
-          key: sidKey,
-          tabLabel: displayTitle,
-          isLiveDbParams: false,
-        };
-      }
-
-      // Priority 3: Build clean table item(s) directly from the substance's own DB scoring_bands
+      // Priority 2: Fallback to substance's own DB CIWA scoring_bands (accepted by backend as substance-name format)
       const bands = Array.isArray(subObj?.scoring_bands) ? subObj.scoring_bands : [];
       const optionsFromBands = [];
       const seen = new Set();
@@ -1091,11 +1083,12 @@ const Detoxification = () => {
           subObj?.description ||
           "Click/select the severity criteria that best describes the patient's current clinical presentation.",
         isLiveDbParams: bands.length > 0,
-        benchmarks: SUBSTANCE_WITHDRAWAL_SCALES.alcohol.benchmarks,
+        benchmarks: matchedTemplate?.benchmarks || SUBSTANCE_WITHDRAWAL_SCALES.alcohol.benchmarks,
         sampleDemo: {},
         items: [
           {
             itemNo: 1,
+            apiParamName: subName,
             key: (subName || "symptom").toLowerCase().replace(/[^a-z0-9]+/g, "_"),
             title: displayTitle,
             sub: subObj?.description ? `(${subObj.description})` : "(Clinical observation)",
@@ -1287,6 +1280,43 @@ const Detoxification = () => {
     }
   };
 
+  const normalizeParamName = (name) =>
+    String(name || "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "");
+
+  const getLocalDateOffsetStr = (daysOffset = 0) => {
+    const d = new Date();
+    d.setDate(d.getDate() + daysOffset);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  };
+
+  const buildAssessmentResultPayload = (scale, parameterScores) => {
+    const items = Array.isArray(scale?.items) ? scale.items : [];
+    const seen = new Set();
+    const result = [];
+
+    items.forEach((item) => {
+      const obj = parameterScores?.[item.key];
+      if (!obj || obj.score === "" || obj.score === undefined || obj.score === null) return;
+      const paramKey = item.apiParamName || item.title || item.key;
+      const norm = normalizeParamName(paramKey);
+      if (seen.has(norm)) return;
+      seen.add(norm);
+
+      const matchedOpt = (item.options || []).find((o) => Number(o.value) === Number(obj.score));
+      const descText = matchedOpt?.label || obj.description || "";
+      result.push({
+        [paramKey]: { [String(Number(obj.score))]: descText },
+      });
+    });
+
+    return result;
+  };
+
   // Submit Create Assessment
   const handleSubmitAssessment = async (e) => {
     e.preventDefault();
@@ -1308,27 +1338,46 @@ const Detoxification = () => {
       return;
     }
 
+    const todayStr = getLocalDateOffsetStr(0);
+    if (formData.next_follow_date && formData.next_follow_date <= todayStr) {
+      toast.warning(
+        getTranslation(
+          "Next follow-up date must be after today / अगली अनुवर्ती तिथि आज के बाद की होनी चाहिए",
+          lang
+        )
+      );
+      return;
+    }
+
     setIsLoading(true);
     const token = localStorage.getItem("Authorization");
     const userId = selectedUser?.user_id || selectedUser?.id || currentDetoxUserId;
 
-    // Build assessment_result array of objects (preserving notes inside description when provided)
-    const assessment_result = Object.entries(formData.parameterScores || {})
-      .filter(([_, obj]) => obj && obj.score !== "" && obj.score !== undefined && obj.score !== null)
-      .map(([param, obj]) => {
-        const descText = obj.notes && obj.notes.trim()
-          ? `${obj.description || ""} [Note: ${obj.notes.trim()}]`.trim()
-          : obj.description || "";
-        return {
-          [param]: { [String(obj.score)]: descText },
-        };
-      });
+    const activeScale = getScaleForSubId(effectiveSubId);
+    const assessment_result = buildAssessmentResultPayload(activeScale, formData.parameterScores);
+
+    if (assessment_result.length === 0) {
+      setIsLoading(false);
+      toast.warning(
+        getTranslation(
+          "Please select at least one assessment parameter score / कृपया कम से कम एक पैरामीटर स्कोर चुनें",
+          lang
+        )
+      );
+      return;
+    }
+
+    const computedTotal = assessment_result.reduce((sum, entry) => {
+      const inner = Object.values(entry)[0] || {};
+      const scoreVal = Number(Object.keys(inner)[0]);
+      return sum + (Number.isFinite(scoreVal) ? scoreVal : 0);
+    }, 0);
 
     const payload = {
       user_id: Number(userId),
       sub_id: Number(effectiveSubId),
       assessment_result,
-      CIWA_rating: Number(formData.CIWA_rating) || 0,
+      CIWA_rating: computedTotal,
     };
 
     if (formData.remarks && formData.remarks.trim()) {
@@ -1417,7 +1466,15 @@ const Detoxification = () => {
         const noteMatch = rawDesc.match(/\[Note:\s*([^\]]+)\]\s*$/);
         const cleanDesc = noteMatch ? rawDesc.replace(/\s*\[Note:\s*[^\]]+\]\s*$/, "").trim() : rawDesc;
         const extractedNote = noteMatch ? noteMatch[1].trim() : "";
-        scoresMap[p.parameter] = {
+        const normSaved = normalizeParamName(p.parameter);
+        const matchedItem = (editScale?.items || []).find(
+          (item) =>
+            normalizeParamName(item.apiParamName) === normSaved ||
+            normalizeParamName(item.title) === normSaved ||
+            normalizeParamName(item.key) === normSaved
+        );
+        const targetKey = matchedItem ? matchedItem.key : p.parameter;
+        scoresMap[targetKey] = {
           score: Number(p.score) || 0,
           description: cleanDesc,
           notes: extractedNote,
@@ -1452,24 +1509,35 @@ const Detoxification = () => {
     e.preventDefault();
     if (!editData) return;
 
+    const todayStr = getLocalDateOffsetStr(0);
+    if (editData.next_follow_date && editData.next_follow_date <= todayStr) {
+      toast.warning(
+        getTranslation(
+          "Next follow-up date must be after today / अगली अनुवर्ती तिथि आज के बाद की होनी चाहिए",
+          lang
+        )
+      );
+      return;
+    }
+
     setIsLoading(true);
     const token = localStorage.getItem("Authorization");
 
-    const assessment_result = Object.entries(editData.parameterScores || {})
-      .filter(([_, obj]) => obj && obj.score !== "" && obj.score !== undefined && obj.score !== null)
-      .map(([param, obj]) => {
-        const descText = obj.notes && obj.notes.trim()
-          ? `${obj.description || ""} [Note: ${obj.notes.trim()}]`.trim()
-          : obj.description || "";
-        return {
-          [param]: { [String(obj.score)]: descText },
-        };
-      });
+    const effectiveEditSubId = Number(
+      editData.sub_id || formSubstances?.[0]?.sub_id || formSubstances?.[0]?.id || 1
+    );
+    const editScale = getScaleForSubId(effectiveEditSubId);
+    const assessment_result = buildAssessmentResultPayload(editScale, editData.parameterScores);
+
+    const computedTotal = assessment_result.reduce((sum, entry) => {
+      const inner = Object.values(entry)[0] || {};
+      const scoreVal = Number(Object.keys(inner)[0]);
+      return sum + (Number.isFinite(scoreVal) ? scoreVal : 0);
+    }, 0);
 
     const payload = {
-      sub_id: Number(editData.sub_id || formSubstances?.[0]?.sub_id || formSubstances?.[0]?.id || 1),
       assessment_result,
-      CIWA_rating: Number(editData.CIWA_rating) || 0,
+      CIWA_rating: computedTotal,
     };
 
     if (editData.remarks && editData.remarks.trim()) {
@@ -2539,6 +2607,7 @@ const Detoxification = () => {
                   </Label>
                   <Input
                     type="date"
+                    min={getLocalDateOffsetStr(1)}
                     value={formData.next_follow_date}
                     onChange={(e) => setFormData((prev) => ({ ...prev, next_follow_date: e.target.value }))}
                   />
@@ -2633,6 +2702,7 @@ const Detoxification = () => {
                     </Label>
                     <Input
                       type="date"
+                      min={getLocalDateOffsetStr(1)}
                       value={editData.next_follow_date}
                       onChange={(e) => setEditData((prev) => ({ ...prev, next_follow_date: e.target.value }))}
                     />
