@@ -114,7 +114,25 @@ function BriefIntervation() {
   // ─── Table 2: All Brief Intervention Entries ──────────────────────────────────
   const [biEntries, setBiEntries] = useState([]);
   const [filteredBiEntries, setFilteredBiEntries] = useState([]);
-  const [biSearch, setBiSearch] = useState("");
+  const [biSearch, setBiSearch] = useState(
+    () => new URLSearchParams(window.location.search).get("search") || ""
+  );
+
+  useEffect(() => {
+    const q = (biSearch || "").toLowerCase().trim();
+    if (!q) {
+      setFilteredBiEntries(biEntries);
+      return;
+    }
+    setFilteredBiEntries(
+      biEntries.filter(
+        (item) =>
+          (item.patient_name || item.name || "").toLowerCase().includes(q) ||
+          (item.gks_id || "").toLowerCase().includes(q) ||
+          String(item.phone || "").includes(q)
+      )
+    );
+  }, [biEntries, biSearch]);
 
   // ─── View Modal Data & PDF Ref ────────────────────────────────────────────────
   const [viewData, setViewData] = useState(null);

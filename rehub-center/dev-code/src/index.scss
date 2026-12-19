@@ -1695,3 +1695,276 @@ textarea {
     }
   }
 }
+
+/* ==========================================================================
+   Global Sticky Table Headers (DataTable & Card Tables across all forms)
+   Matches react-data-table-component's native fixedHeader structure:
+   ResponsiveWrapper (div:has(> div > .rdt_Table)) scrolls vertically,
+   TableWrapper (div:has(> .rdt_Table)) stays overflow: visible,
+   and .rdt_TableHead sticks cleanly at top: 0.
+   ========================================================================== */
+div:has(> div > .rdt_Table) {
+  max-height: 62vh !important;
+  overflow-x: auto !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  position: relative;
+}
+
+.modal-body div:has(> div > .rdt_Table) {
+  max-height: 50vh !important;
+}
+
+div:has(> .rdt_Table) {
+  overflow: visible !important;
+  max-height: none !important;
+}
+
+.rdt_Table {
+  position: relative;
+}
+
+.rdt_TableHead {
+  position: -webkit-sticky !important;
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 6 !important;
+  background-color: #f4f8f7 !important;
+}
+
+.rdt_TableHeadRow {
+  background-color: #f4f8f7 !important;
+  box-shadow: 0 2px 4px rgba(15, 23, 42, 0.06);
+}
+
+.card-body > .table-responsive,
+.card > .table-responsive {
+  max-height: 62vh;
+  overflow-x: auto !important;
+  overflow-y: auto !important;
+  position: relative;
+
+  table > thead:not(.sud-sticky-table-header) {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 6 !important;
+
+    th {
+      position: sticky !important;
+      top: 0 !important;
+      z-index: 6 !important;
+      background-color: #f4f8f7 !important;
+      box-shadow: inset 0 -1px 0 #cbd5e1;
+    }
+  }
+}
+
+/* Clickable "✓ Done 👁" pill button in Combined Forms Report matrix */
+.done-view-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  gap: 5px;
+  border: 1px solid #1d574c;
+  border-radius: 999px;
+  background-color: #24695c;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 5px 10px;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(36, 105, 92, 0.22);
+  transition: background-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+
+  span {
+    white-space: nowrap;
+    line-height: 1;
+  }
+
+  &:hover {
+    background-color: #194d43;
+    transform: translateY(-1px);
+    box-shadow: 0 3px 8px rgba(36, 105, 92, 0.32);
+  }
+
+  &:active {
+    transform: translateY(0);
+  }
+
+  &--static {
+    cursor: default;
+    &:hover {
+      background-color: #24695c;
+      transform: none;
+      box-shadow: 0 1px 2px rgba(36, 105, 92, 0.22);
+    }
+  }
+
+  &__sep {
+    width: 1px;
+    height: 10px;
+    background-color: rgba(255, 255, 255, 0.4);
+    display: inline-block;
+    flex-shrink: 0;
+  }
+
+  &__eye {
+    font-size: 11px;
+    line-height: 1;
+    opacity: 0.95;
+    flex-shrink: 0;
+  }
+}
+
+/* ==========================================================================
+   Global Custom Dropdown Menu (Replaces Native OS <select> Popup Everywhere)
+   ========================================================================== */
+select.gks-select-open {
+  border-color: #24695c !important;
+  box-shadow: 0 0 0 3px rgba(36, 105, 92, 0.14) !important;
+  outline: none !important;
+}
+
+@keyframes gksDropdownFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes gksDropdownFadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.gks-custom-select-menu {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06);
+  overflow: hidden;
+  animation: gksDropdownFadeIn 0.14s ease-out;
+  font-family: inherit;
+
+  &.is-upward {
+    animation: gksDropdownFadeInUp 0.14s ease-out;
+  }
+}
+
+.gks-custom-select-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid #f1f5f9;
+  background: #f8fafc;
+
+  &-icon {
+    color: #94a3b8;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+
+  input {
+    width: 100%;
+    border: 1px solid #e2e8f0;
+    border-radius: 7px;
+    padding: 5px 9px;
+    font-size: 12.5px;
+    color: #0f172a;
+    background: #ffffff;
+    outline: none;
+
+    &:focus {
+      border-color: #24695c;
+      box-shadow: 0 0 0 2px rgba(36, 105, 92, 0.12);
+    }
+  }
+}
+
+.gks-custom-select-list {
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.gks-custom-select-group {
+  padding: 6px 10px 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: #64748b;
+}
+
+.gks-custom-select-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 11px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #1e293b;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+
+  &:hover:not(:disabled) {
+    background-color: #f1f5f9;
+    color: #0f172a;
+  }
+
+  &.is-selected {
+    background-color: #ecfdf5;
+    color: #24695c;
+    font-weight: 600;
+
+    &:hover {
+      background-color: #d1fae5;
+    }
+  }
+
+  &.is-disabled,
+  &:disabled {
+    color: #94a3b8;
+    cursor: not-allowed;
+    opacity: 0.65;
+  }
+}
+
+.gks-custom-select-item-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gks-custom-select-check {
+  color: #24695c;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.gks-custom-select-empty {
+  padding: 14px 12px;
+  text-align: center;
+  font-size: 12.5px;
+  color: #64748b;
+}

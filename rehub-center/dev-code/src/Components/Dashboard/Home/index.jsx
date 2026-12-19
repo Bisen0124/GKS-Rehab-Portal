@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useMemo, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Button,
   Card,
@@ -478,6 +479,7 @@ const DashboardDrilldownModal = ({
   branchId,
   lang,
 }) => {
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [records, setRecords] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total_records: 0, total_pages: 1 });
@@ -686,8 +688,29 @@ const DashboardDrilldownModal = ({
               <tbody>
                 {records.map((r, idx) => {
                   const sNo = ((pagination.page || 1) - 1) * (pagination.limit || 20) + (idx + 1);
+                  const searchValue = String(r.name || r.gks_id || "").trim();
                   return (
-                    <tr key={r.user_id || r.blood_analysis_id || r.detox_id || idx}>
+                    <tr
+                      key={r.user_id || r.blood_analysis_id || r.detox_id || idx}
+                      style={{ cursor: searchValue ? "pointer" : "default" }}
+                      title={
+                        searchValue
+                          ? getTranslation(
+                              "Click to view patient's All Forms Report / सभी फॉर्म रिपोर्ट देखें",
+                              lang
+                            )
+                          : undefined
+                      }
+                      onClick={() => {
+                        if (!searchValue) return;
+                        toggle();
+                        navigate(
+                          `${process.env.PUBLIC_URL}/Reports/Combined-Forms-Report?search=${encodeURIComponent(
+                            searchValue
+                          )}`
+                        );
+                      }}
+                    >
                       <td className="text-muted extra-small">{sNo}</td>
 
                       {/* Patient Name & Gender */}
@@ -745,6 +768,7 @@ const DashboardDrilldownModal = ({
                                 href={r.report_file_path}
                                 target="_blank"
                                 rel="noopener noreferrer"
+                                onClick={(e) => e.stopPropagation()}
                                 className="btn btn-sm btn-outline-primary py-0.5 px-2 d-inline-flex align-items-center gap-1"
                                 style={{ fontSize: "11px" }}
                               >

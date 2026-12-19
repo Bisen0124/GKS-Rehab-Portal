@@ -880,20 +880,11 @@ function GenFamily() {
   };
 
   //Filter all gen familt data from data table
-  const [searchgenText, setgenSearchText] = useState("");
+  const [searchgenText, setgenSearchText] = useState(
+    () => new URLSearchParams(window.location.search).get("search") || ""
+  );
   const handleSearchGenFamily = (e) => {
-    const value = e.target.value.toLowerCase();
-    setgenSearchText(value);
-
-    const genfamilyFiltered = getgenfamData.filter((item) =>
-      item.genFamilyPateintname?.toLowerCase().includes(value) ||
-      item.genFammiltStatus?.toLowerCase().includes(value) ||
-      item.genfamiltEmail?.toLowerCase().includes(value) ||
-      item.genfamiltNumber?.toString().includes(value) ||
-      item.gks_id?.toString().includes(value)
-    );
-
-    setgenFilterData(genfamilyFiltered);
+    setgenSearchText(e.target.value);
   };
 
   //Search filter on register user list table end
@@ -3422,6 +3413,23 @@ const handleFamilyHistoryChange = (side, relation, field, value) => {
   //Get all gen family data
   const [getgenfamData, setgenfamData] = useState([]);
   const [genFilterData, setgenFilterData] = useState([]);
+
+  useEffect(() => {
+    const q = (searchgenText || "").toLowerCase().trim();
+    if (!q) {
+      setgenFilterData(getgenfamData);
+      return;
+    }
+    const genfamilyFiltered = getgenfamData.filter(
+      (item) =>
+        item.genFamilyPateintname?.toLowerCase().includes(q) ||
+        item.genFammiltStatus?.toLowerCase().includes(q) ||
+        item.genfamiltEmail?.toLowerCase().includes(q) ||
+        item.genfamiltNumber?.toString().includes(q) ||
+        item.gks_id?.toString().toLowerCase().includes(q)
+    );
+    setgenFilterData(genfamilyFiltered);
+  }, [getgenfamData, searchgenText]);
 
   useEffect(() => {
 

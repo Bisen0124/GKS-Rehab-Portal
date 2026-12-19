@@ -353,22 +353,32 @@ function CBT() {
   {/*Second Table Registered Patient List Start */ }
 
   //Search filter on register datalist
-  const [searchTextSecondTbl, setsearchTextSecondTbl] = useState("");
+  const [searchTextSecondTbl, setsearchTextSecondTbl] = useState(
+    () => new URLSearchParams(window.location.search).get("search") || ""
+  );
   const [filteredSecondTblData, setFilteredSecondTblData] = useState([]);
   //This search filter for above table where we are listing all register user list from user API
   const handleSearchSecondTbl = (e) => {
-    const value = e.target.value.toLowerCase();
-    setsearchTextSecondTbl(value);
-
-    const filteredsecondTbl = dataSecondTbl.filter((item) =>
-      item.name.toLowerCase().includes(value)
-    );
-
-    setFilteredSecondTblData(filteredsecondTbl);
+    setsearchTextSecondTbl(e.target.value);
   };
 
   //Registered Patient data list in taable format
   const [dataSecondTbl, setDataSecondTbl] = useState([]);
+
+  useEffect(() => {
+    const q = (searchTextSecondTbl || "").toLowerCase().trim();
+    if (!q) {
+      setFilteredSecondTblData(dataSecondTbl);
+      return;
+    }
+    const filteredsecondTbl = dataSecondTbl.filter(
+      (item) =>
+        item.name?.toLowerCase().includes(q) ||
+        item.gks_id?.toLowerCase().includes(q) ||
+        item.phone?.toString().includes(q)
+    );
+    setFilteredSecondTblData(filteredsecondTbl);
+  }, [dataSecondTbl, searchTextSecondTbl]);
   useEffect(() => {
     const token = localStorage.getItem("Authorization");
 

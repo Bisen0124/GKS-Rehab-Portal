@@ -2119,24 +2119,11 @@ const parseDateString = (dateStr) => {
   };
 
   //All pfa patient list data search 
-  const [PFAallDatasearchText, PFAallDatasetSearchText] = useState("");
+  const [PFAallDatasearchText, PFAallDatasetSearchText] = useState(
+    () => new URLSearchParams(window.location.search).get("search") || ""
+  );
   const handlePFASearchChange = (e) => {
-    const value = e.target.value.toLowerCase();
-    PFAallDatasetSearchText(value);
-
-    const filtered = getpfaData.filter((item) =>{
-      return(
-        item.name?.toLowerCase().includes(value) ||
-        item.gks_id?.toLowerCase().includes(value) ||
-        item.pfa_id?.toString().includes(value) ||
-        item.user_id?.toString().includes(value) ||
-        item.phone?.toLowerCase().includes(value) ||
-        item.email?.toLowerCase().includes(value) 
-      );
-    }
-    );
-
-    setpfaFilterData(filtered);
+    PFAallDatasetSearchText(e.target.value);
   };
 
   //PDf view download pdf code handler
@@ -2188,6 +2175,25 @@ const parseDateString = (dateStr) => {
     // All pfa patient data list state
     const [getpfaData, setgetpfaData]=useState([]);
     const [pfaFilterData, setpfaFilterData]=useState([]);
+
+    useEffect(() => {
+      const q = (PFAallDatasearchText || "").toLowerCase().trim();
+      if (!q) {
+        setpfaFilterData(getpfaData);
+        return;
+      }
+      const filtered = getpfaData.filter((item) => {
+        return (
+          item.name?.toLowerCase().includes(q) ||
+          item.gks_id?.toLowerCase().includes(q) ||
+          item.pfa_id?.toString().includes(q) ||
+          item.user_id?.toString().includes(q) ||
+          item.phone?.toLowerCase().includes(q) ||
+          item.email?.toLowerCase().includes(q)
+        );
+      });
+      setpfaFilterData(filtered);
+    }, [getpfaData, PFAallDatasearchText]);
     const fetchAllPFAEntries = () => {
       if (!selectedBranch) return; // avoid empty branch fetch
 

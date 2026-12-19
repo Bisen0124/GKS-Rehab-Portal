@@ -653,18 +653,30 @@ const FirstExamination = () => {
   ];
 
   // Table 2 Data: FE List
-  const [searchTextone, setSearchTextone] = useState("");
+  const [searchTextone, setSearchTextone] = useState(
+    () => new URLSearchParams(window.location.search).get("search") || ""
+  );
   const [filteredDataone, setFilteredDataone] = useState([]);
   const [getfdaData, setfdaData] = useState([]);
 
   const handleSearchChangeone = (e) => {
-    const value = e.target.value.toLowerCase();
-    setSearchTextone(value);
-    const filtered = getfdaData.filter((item) =>
-      item.name.toLowerCase().includes(value),
+    setSearchTextone(e.target.value);
+  };
+
+  useEffect(() => {
+    const q = (searchTextone || "").toLowerCase().trim();
+    if (!q) {
+      setFilteredDataone(getfdaData);
+      return;
+    }
+    const filtered = getfdaData.filter(
+      (item) =>
+        item.name?.toLowerCase().includes(q) ||
+        item.gks_id?.toLowerCase().includes(q) ||
+        item.phone?.toString().includes(q)
     );
     setFilteredDataone(filtered);
-  };
+  }, [getfdaData, searchTextone]);
 
   useEffect(() => {
     const token = localStorage.getItem("Authorization");

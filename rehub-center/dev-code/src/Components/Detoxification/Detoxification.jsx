@@ -705,8 +705,26 @@ const Detoxification = () => {
   // Detoxification Assessments (Table 2)
   const [assessments, setAssessments] = useState([]);
   const [filteredAssessments, setFilteredAssessments] = useState([]);
-  const [assessmentSearchText, setAssessmentSearchText] = useState("");
+  const [assessmentSearchText, setAssessmentSearchText] = useState(
+    () => new URLSearchParams(window.location.search).get("search") || ""
+  );
   const [assessmentsLoading, setAssessmentsLoading] = useState(true);
+
+  useEffect(() => {
+    const q = (assessmentSearchText || "").toLowerCase().trim();
+    if (!q) {
+      setFilteredAssessments(assessments);
+      return;
+    }
+    setFilteredAssessments(
+      assessments.filter(
+        (item) =>
+          (item.name || item.patient_name || "").toLowerCase().includes(q) ||
+          (item.gks_id || "").toLowerCase().includes(q) ||
+          String(item.phone || "").includes(q)
+      )
+    );
+  }, [assessments, assessmentSearchText]);
 
   // Create Form State
   const [createModalOpen, setCreateModalOpen] = useState(false);

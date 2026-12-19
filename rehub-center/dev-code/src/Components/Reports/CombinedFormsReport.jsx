@@ -12,9 +12,13 @@ import {
   InputGroup,
   Progress,
   Spinner,
+  Modal,
+  ModalHeader,
+  ModalBody,
+  ModalFooter,
 } from "reactstrap";
 import Input from "../Common/BilingualInput";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import DataTable from "react-data-table-component";
 import { useBranch } from "../../contexts/BranchContext";
 import { useLang } from "../../contexts/LangContext";
@@ -29,6 +33,8 @@ const BASE_URL = "https://gks-yjdc.onrender.com";
 
 const CombinedFormsReport = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const initialSearchQuery = searchParams.get("search") || "";
   const { lang } = useLang();
   const { selectedBranch } = useBranch();
   const branchId =
@@ -45,11 +51,32 @@ const CombinedFormsReport = () => {
   const [selectedUserId, setSelectedUserId] = useState(null);
   const [viewUserModal, setViewUserModal] = useState(false);
 
+  // Completed Form Quick View Modal (when clicking "✓ Done" badge)
+  const [formViewModal, setFormViewModal] = useState({
+    open: false,
+    loading: false,
+    error: "",
+    moduleKey: "",
+    moduleLabel: "",
+    modulePath: "",
+    patient: null,
+    record: null,
+  });
+
   // Filters
-  const [searchText, setSearchText] = useState("");
+  const [searchText, setSearchText] = useState(initialSearchQuery);
   const [statusFilter, setStatusFilter] = useState("all"); // 'all', 'admitted', 'discharged'
   const [formFilter, setFormFilter] = useState("all"); // 'all', 'pfa_pending', etc.
   const [activeTab, setActiveTab] = useState("matrix"); // 'matrix' or 'modules'
+
+  // Sync search box when navigated with ?search=<patient name> from Dashboard
+  useEffect(() => {
+    const q = searchParams.get("search");
+    if (q !== null) {
+      setSearchText(q);
+      setActiveTab("matrix");
+    }
+  }, [searchParams]);
 
   // Fetch all required data
   const fetchData = useCallback(async () => {
@@ -203,43 +230,52 @@ const CombinedFormsReport = () => {
             ? new Date(user.recent_discharge_date).toLocaleDateString()
             : "-",
 
-          // Module statuses & dates
+          // Module statuses, IDs & dates
           pfa: {
             done: pfaDone,
+            recordId: user.recent_pfa_id || null,
             date: user.recent_pfa_date ? new Date(user.recent_pfa_date).toLocaleDateString() : "-",
           },
           gen_family: {
             done: genFamDone,
+            recordId: user.recent_gen_fam_id || null,
             date: user.recent_gen_fam_date ? new Date(user.recent_gen_fam_date).toLocaleDateString() : "-",
           },
           fe: {
             done: feDone,
+            recordId: user.recent_first_eval_id || user.recentFEId || null,
             date: user.recent_first_eval_date ? new Date(user.recent_first_eval_date).toLocaleDateString() : "-",
           },
           ba: {
             done: baDone,
+            recordId: user.recent_blood_analysis_id || user.recentBAId || null,
             date: user.recent_blood_analysis_date ? new Date(user.recent_blood_analysis_date).toLocaleDateString() : "-",
           },
           detox: {
             done: detoxDone,
+            recordId: user.recent_detox_id || user.recentDetoxId || null,
             date: user.recent_detox_end_date ? new Date(user.recent_detox_end_date).toLocaleDateString() : "-",
           },
           fda: {
             done: fdaDone,
+            recordId: user.recent_fda_id || null,
             date: user.recent_fda_date ? new Date(user.recent_fda_date).toLocaleDateString() : "-",
           },
           sud: {
             done: sudDone,
+            recordId: user.recent_sda_id || user.recent_sud_id || null,
             date: (user.recent_sda_date || user.recent_sud_date)
               ? new Date(user.recent_sda_date || user.recent_sud_date).toLocaleDateString()
               : "-",
           },
           cbt: {
             done: cbtDone,
+            recordId: user.recent_cbt_id || null,
             date: user.recent_cbt_date ? new Date(user.recent_cbt_date).toLocaleDateString() : "-",
           },
           bi: {
             done: biDone,
+            recordId: user.recent_bi_id || null,
             date: user.recent_brief_intervention_date ? new Date(user.recent_brief_intervention_date).toLocaleDateString() : "-",
           },
 
@@ -476,23 +512,202 @@ const CombinedFormsReport = () => {
     ];
   }, [metrics]);
 
+  const FORM_MODULE_META = {
+    pfa: {
+      label: "Patient First Assessment (PFA)",
+      path: `${process.env.PUBLIC_URL}/PFA-Menu/pfa`,
+      getUrls: (userId, recId, bId) => [
+        ...(recId ? [`${BASE_URL}/api/pfa/assessment/${recId}?branch_id=${bId}`] : []),
+        `${BASE_URL}/api/pfa/latest-assessment/${userId}?branch_id=${bId}`,
+        `${BASE_URL}/api/pfa/all-entries?branch_id=${bId}`,
+      ],
+    },
+    gen_family: {
+      label: "General Family Assessment",
+      path: `${process.env.PUBLIC_URL}/Gen-Family/gen-family`,
+      getUrls: (userId, recId, bId) => [
+        ...(recId ? [`${BASE_URL}/api/gen-family/gen-family/${recId}?branch_id=${bId}`] : []),
+        `${BASE_URL}/api/gen-family/user-gen-families/${userId}?branch_id=${bId}`,
+      ],
+    },
+    fe: {
+      label: "First Examination (FE)",
+      path: `${process.env.PUBLIC_URL}/FE/First-Examination`,
+      getUrls: (userId, recId, bId) => [
+        `${BASE_URL}/api/first-evaluation/all-entries?branch_id=${bId}`,
+      ],
+    },
+    ba: {
+      label: "Medical Observations / Blood Analysis (BA)",
+      path: `${process.env.PUBLIC_URL}/BA/Blood-Analysis`,
+      getUrls: (userId, recId, bId) => [
+        `${BASE_URL}/api/medical-observations/all-entries?branch_id=${bId}`,
+        `${BASE_URL}/api/blood-analysis/all-entries?branch_id=${bId}`,
+      ],
+    },
+    detox: {
+      label: "Detoxification Assessment",
+      path: `${process.env.PUBLIC_URL}/Detoxification/Detoxification`,
+      getUrls: (userId, recId, bId) => [
+        ...(recId ? [`${BASE_URL}/api/detoxification/assessment/${recId}?branch_id=${bId}`] : []),
+        `${BASE_URL}/api/detoxification/all-entries?branch_id=${bId}`,
+      ],
+    },
+    fda: {
+      label: "First Dependency Assessment (FDA)",
+      path: `${process.env.PUBLIC_URL}/FDA/first-dependency-assessment`,
+      getUrls: (userId, recId, bId) => [
+        `${BASE_URL}/api/fda/all-fda-entries?branch_id=${bId}`,
+      ],
+    },
+    sud: {
+      label: "Substance Use Dependency (SUD)",
+      path: `${process.env.PUBLIC_URL}/SUD/substance-use-dependency`,
+      getUrls: (userId, recId, bId) => [
+        `${BASE_URL}/api/sda/all-sda-entries?branch_id=${bId}`,
+      ],
+    },
+    cbt: {
+      label: "Cognitive Behavioral Test (CBT)",
+      path: `${process.env.PUBLIC_URL}/CBT_Intake_Sex_D/CBT`,
+      getUrls: (userId, recId, bId) => [
+        `${BASE_URL}/api/cbt/all-cbt-entries?branch_id=${bId}`,
+      ],
+    },
+    bi: {
+      label: "Brief Intervention (BI)",
+      path: `${process.env.PUBLIC_URL}/Brief_Intervation/BriefIntervation`,
+      getUrls: (userId, recId, bId) => [
+        `${BASE_URL}/api/brief-intervention/all-entries?branch_id=${bId}`,
+      ],
+    },
+  };
+
+  const handleOpenDoneFormView = async (row, moduleKey) => {
+    const meta = FORM_MODULE_META[moduleKey];
+    if (!meta || !row) return;
+    const field = row[moduleKey];
+    if (!field?.done) return;
+
+    setFormViewModal({
+      open: true,
+      loading: true,
+      error: "",
+      moduleKey,
+      moduleLabel: meta.label,
+      modulePath: meta.path,
+      patient: row,
+      record: null,
+    });
+
+    const token = localStorage.getItem("Authorization");
+    const headers = {
+      "Content-Type": "application/json",
+      Authorization: `${token}`,
+      "x-target-branch": String(branchId),
+    };
+
+    const userId = String(row.user_id || row.id || "");
+    const gksId = String(row.gks_id || "").toLowerCase();
+    const urls = meta.getUrls(userId, field.recordId, branchId);
+
+    const pickUserRecord = (payload) => {
+      if (!payload) return null;
+      const list = Array.isArray(payload)
+        ? payload
+        : Array.isArray(payload.data)
+        ? payload.data
+        : Array.isArray(payload.entries)
+        ? payload.entries
+        : null;
+
+      if (list) {
+        const matches = list.filter((item) => {
+          const itemUid = String(
+            item.user_id || item.userId || item.user?.user_id || item.entry?.user_id || ""
+          );
+          const itemGks = String(
+            item.gks_id || item.user?.gks_id || item.patient?.gks_id || ""
+          ).toLowerCase();
+          return (userId && itemUid === userId) || (gksId && gksId !== "n/a" && itemGks === gksId);
+        });
+        return matches[0] || null;
+      }
+
+      if (payload.data && typeof payload.data === "object") return payload.data;
+      if (typeof payload === "object" && Object.keys(payload).length > 0 && !payload.error) {
+        return payload;
+      }
+      return null;
+    };
+
+    try {
+      let found = null;
+      for (const url of urls) {
+        try {
+          const res = await fetch(url, { method: "GET", headers });
+          if (!res.ok) continue;
+          const json = await res.json().catch(() => null);
+          const rec = pickUserRecord(json);
+          if (rec) {
+            found = rec;
+            break;
+          }
+        } catch {
+          // try next fallback URL
+        }
+      }
+
+      if (!found) {
+        setFormViewModal((prev) => ({
+          ...prev,
+          loading: false,
+          error: getTranslation(
+            "Completed record details could not be loaded directly. Click 'Open Full Form Page' below to view.",
+            lang
+          ),
+        }));
+        return;
+      }
+
+      setFormViewModal((prev) => ({
+        ...prev,
+        loading: false,
+        record: found,
+      }));
+    } catch (err) {
+      setFormViewModal((prev) => ({
+        ...prev,
+        loading: false,
+        error: err?.message || "Failed to load form details",
+      }));
+    }
+  };
+
   // Helper Badge for cell status
-  const renderStatusBadge = (field) => {
-    if (field.done) {
+  const renderStatusBadge = (field, row = null, moduleKey = "") => {
+    if (field?.done) {
+      const clickable = Boolean(row && moduleKey && FORM_MODULE_META[moduleKey]);
       return (
         <div className="d-flex flex-column align-items-center">
-          <Badge
-            color="success"
-            pill
-            style={{
-              fontSize: "11px",
-              padding: "4px 8px",
-              fontWeight: "600",
-              backgroundColor: "#24695c",
-            }}
+          <button
+            type="button"
+            onClick={clickable ? () => handleOpenDoneFormView(row, moduleKey) : undefined}
+            className={clickable ? "done-view-pill" : "done-view-pill done-view-pill--static"}
+            title={
+              clickable
+                ? getTranslation("Click to view completed form data / पूर्ण फॉर्म डेटा देखने के लिए क्लिक करें", lang)
+                : undefined
+            }
           >
-            ✓ {getTranslation("Done/पूर्ण", lang)}
-          </Badge>
+            <span>✓ {getTranslation("Done/पूर्ण", lang)}</span>
+            {clickable && (
+              <>
+                <span className="done-view-pill__sep" aria-hidden="true" />
+                <i className="fa fa-eye done-view-pill__eye" aria-hidden="true" />
+              </>
+            )}
+          </button>
           {field.date && field.date !== "-" && (
             <span className="text-muted extra-small mt-0.5" style={{ fontSize: "10px" }}>
               {field.date}
@@ -590,72 +805,72 @@ const CombinedFormsReport = () => {
         selector: (row) => (row.pfa.done ? "Done" : "Pending"),
         sortable: true,
         center: true,
-        width: "100px",
-        cell: (row) => renderStatusBadge(row.pfa),
+        width: "115px",
+        cell: (row) => renderStatusBadge(row.pfa, row, "pfa"),
       },
       {
         name: "Gen Family",
         selector: (row) => (row.gen_family.done ? "Done" : "Pending"),
         sortable: true,
         center: true,
-        width: "105px",
-        cell: (row) => renderStatusBadge(row.gen_family),
+        width: "115px",
+        cell: (row) => renderStatusBadge(row.gen_family, row, "gen_family"),
       },
       {
         name: "FE (Exam)",
         selector: (row) => (row.fe.done ? "Done" : "Pending"),
         sortable: true,
         center: true,
-        width: "100px",
-        cell: (row) => renderStatusBadge(row.fe),
+        width: "115px",
+        cell: (row) => renderStatusBadge(row.fe, row, "fe"),
       },
       {
         name: "BA (Blood)",
         selector: (row) => (row.ba.done ? "Done" : "Pending"),
         sortable: true,
         center: true,
-        width: "100px",
-        cell: (row) => renderStatusBadge(row.ba),
+        width: "115px",
+        cell: (row) => renderStatusBadge(row.ba, row, "ba"),
       },
       {
         name: "Detox",
         selector: (row) => (row.detox.done ? "Done" : "Pending"),
         sortable: true,
         center: true,
-        width: "100px",
-        cell: (row) => renderStatusBadge(row.detox),
+        width: "115px",
+        cell: (row) => renderStatusBadge(row.detox, row, "detox"),
       },
       {
         name: "FDA",
         selector: (row) => (row.fda.done ? "Done" : "Pending"),
         sortable: true,
         center: true,
-        width: "100px",
-        cell: (row) => renderStatusBadge(row.fda),
+        width: "115px",
+        cell: (row) => renderStatusBadge(row.fda, row, "fda"),
       },
       {
         name: "SUD",
         selector: (row) => (row.sud.done ? "Done" : "Pending"),
         sortable: true,
         center: true,
-        width: "100px",
-        cell: (row) => renderStatusBadge(row.sud),
+        width: "115px",
+        cell: (row) => renderStatusBadge(row.sud, row, "sud"),
       },
       {
         name: "CBT",
         selector: (row) => (row.cbt.done ? "Done" : "Pending"),
         sortable: true,
         center: true,
-        width: "100px",
-        cell: (row) => renderStatusBadge(row.cbt),
+        width: "115px",
+        cell: (row) => renderStatusBadge(row.cbt, row, "cbt"),
       },
       {
         name: "BI",
         selector: (row) => (row.bi.done ? "Done" : "Pending"),
         sortable: true,
         center: true,
-        width: "100px",
-        cell: (row) => renderStatusBadge(row.bi),
+        width: "115px",
+        cell: (row) => renderStatusBadge(row.bi, row, "bi"),
       },
       {
         name: getTranslation("Progress/प्रगति", lang),
@@ -1232,6 +1447,212 @@ const CombinedFormsReport = () => {
           </Row>
         )}
       </Container>
+
+      {/* Completed Form Quick View Modal */}
+      <Modal
+        isOpen={formViewModal.open}
+        toggle={() => setFormViewModal((prev) => ({ ...prev, open: false }))}
+        size="lg"
+        centered
+        scrollable
+      >
+        <ModalHeader
+          toggle={() => setFormViewModal((prev) => ({ ...prev, open: false }))}
+          style={{ backgroundColor: "#f8fafc" }}
+        >
+          <div>
+            <div className="fw-bold text-dark" style={{ fontSize: "15.5px" }}>
+              {formViewModal.moduleLabel}
+            </div>
+            {formViewModal.patient && (
+              <div className="small text-muted mt-1 d-flex align-items-center gap-2 flex-wrap">
+                <strong className="text-dark">{formViewModal.patient.name}</strong>
+                <Badge color="secondary">{formViewModal.patient.gks_id}</Badge>
+                {formViewModal.patient.phone && formViewModal.patient.phone !== "N/A" && (
+                  <span>• {formViewModal.patient.phone}</span>
+                )}
+              </div>
+            )}
+          </div>
+        </ModalHeader>
+        <ModalBody className="p-3 p-md-4" style={{ maxHeight: "70vh", overflowY: "auto" }}>
+          {formViewModal.loading ? (
+            <div className="text-center py-5 text-muted">
+              <Spinner color="primary" size="sm" className="me-2" />
+              {getTranslation("Loading completed form data... / डेटा लोड हो रहा है...", lang)}
+            </div>
+          ) : formViewModal.error ? (
+            <div className="alert alert-warning mb-0 small">{formViewModal.error}</div>
+          ) : formViewModal.record ? (
+            (() => {
+              const HIDDEN_KEYS = new Set([
+                "password",
+                "branch_id",
+                "created_by",
+                "updated_by",
+                "deleted_by",
+                "isActive",
+                "is_deleted",
+                "isRole",
+                "uuid",
+                "user",
+                "entry",
+                "branch_context",
+              ]);
+
+              const formatLabel = (k) =>
+                String(k)
+                  .replace(/_/g, " ")
+                  .replace(/\b\w/g, (c) => c.toUpperCase());
+
+              const renderValue = (key, val) => {
+                if (val === null || val === undefined || val === "") return "—";
+                if (typeof val === "boolean") return val ? "Yes" : "No";
+                if (
+                  typeof val === "string" &&
+                  /^https?:\/\//i.test(val) &&
+                  (key.includes("file") || key.includes("report") || key.includes("url") || key.includes("path"))
+                ) {
+                  return (
+                    <a href={val} target="_blank" rel="noopener noreferrer" className="text-primary fw-semibold">
+                      {getTranslation("Open File / Report ↗", lang)}
+                    </a>
+                  );
+                }
+                if (
+                  typeof val === "string" &&
+                  /^\d{4}-\d{2}-\d{2}(T.*)?$/.test(val)
+                ) {
+                  const d = new Date(val);
+                  if (!isNaN(d.getTime())) {
+                    return d.toLocaleDateString("en-IN", {
+                      day: "2-digit",
+                      month: "short",
+                      year: "numeric",
+                    });
+                  }
+                }
+                if (Array.isArray(val)) {
+                  if (val.length === 0) return "—";
+                  if (val.every((v) => typeof v !== "object" || v === null)) {
+                    return val.join(", ");
+                  }
+                  return (
+                    <div className="d-flex flex-column gap-1 mt-1">
+                      {val.map((item, i) => {
+                        if (item && typeof item === "object") {
+                          const entries = Object.entries(item)
+                            .filter(([, iv]) => iv !== null && iv !== undefined && iv !== "")
+                            .map(([ik, iv]) =>
+                              typeof iv === "object"
+                                ? `${formatLabel(ik)}: ${Object.entries(iv)
+                                    .map(([sk, sv]) => `${sk} — ${sv}`)
+                                    .join(", ")}`
+                                : `${formatLabel(ik)}: ${iv}`
+                            );
+                          return (
+                            <div
+                              key={i}
+                              className="p-2 rounded bg-white border small"
+                              style={{ fontSize: "12px" }}
+                            >
+                              {entries.join(" | ")}
+                            </div>
+                          );
+                        }
+                        return <span key={i}>{String(item)}</span>;
+                      })}
+                    </div>
+                  );
+                }
+                if (typeof val === "object") {
+                  const subEntries = Object.entries(val).filter(
+                    ([sk, sv]) => !HIDDEN_KEYS.has(sk) && sv !== null && sv !== undefined && sv !== ""
+                  );
+                  if (subEntries.length === 0) return "—";
+                  return (
+                    <div className="row g-2 mt-1">
+                      {subEntries.map(([sk, sv]) => (
+                        <div key={sk} className="col-12 col-sm-6">
+                          <div className="p-2 rounded bg-white border h-100">
+                            <div className="text-muted" style={{ fontSize: "11px", fontWeight: 600 }}>
+                              {formatLabel(sk)}
+                            </div>
+                            <div className="text-dark mt-1" style={{ fontSize: "12.5px", wordBreak: "break-word" }}>
+                              {typeof sv === "object" ? JSON.stringify(sv) : String(sv)}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                }
+                return String(val);
+              };
+
+              const visibleEntries = Object.entries(formViewModal.record).filter(
+                ([k, v]) => !HIDDEN_KEYS.has(k) && v !== null && v !== undefined && v !== ""
+              );
+
+              return (
+                <div className="row g-2">
+                  {visibleEntries.map(([key, val]) => {
+                    const isWide =
+                      (typeof val === "object" && val !== null) ||
+                      String(val).length > 60;
+                    return (
+                      <div key={key} className={isWide ? "col-12" : "col-12 col-md-6"}>
+                        <div className="p-2 px-3 rounded-3 bg-light border h-100">
+                          <div
+                            className="text-muted text-uppercase fw-semibold"
+                            style={{ fontSize: "10.5px", letterSpacing: "0.3px" }}
+                          >
+                            {formatLabel(key)}
+                          </div>
+                          <div
+                            className="fw-semibold text-dark mt-1"
+                            style={{ fontSize: "13px", wordBreak: "break-word" }}
+                          >
+                            {renderValue(key, val)}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()
+          ) : null}
+        </ModalBody>
+        <ModalFooter style={{ backgroundColor: "#f8fafc" }}>
+          {formViewModal.modulePath && (
+            <Button
+              color="primary"
+              size="sm"
+              onClick={() => {
+                const patientQuery = String(
+                  formViewModal.patient?.name || formViewModal.patient?.gks_id || ""
+                ).trim();
+                const targetPath = patientQuery
+                  ? `${formViewModal.modulePath}?search=${encodeURIComponent(patientQuery)}`
+                  : formViewModal.modulePath;
+                setFormViewModal((prev) => ({ ...prev, open: false }));
+                navigate(targetPath);
+              }}
+            >
+              {getTranslation("Open Full Form Page → / पूरा फॉर्म पेज खोलें →", lang)}
+            </Button>
+          )}
+          <Button
+            color="secondary"
+            outline
+            size="sm"
+            onClick={() => setFormViewModal((prev) => ({ ...prev, open: false }))}
+          >
+            {getTranslation("Close / बंद करें", lang)}
+          </Button>
+        </ModalFooter>
+      </Modal>
 
       {/* Patient Detail Modal */}
       {viewUserModal && (

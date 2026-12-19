@@ -124,20 +124,30 @@ function FDA() {
   };
 
   //Get All Patient Register Data
-  const [searchTextone, setSearchTextone] = useState("");
+  const [searchTextone, setSearchTextone] = useState(
+    () => new URLSearchParams(window.location.search).get("search") || ""
+  );
   const [filteredDataone, setFilteredDataone] = useState([]);
   const [getfdaData, setfdaData] = useState([]);
   //This search filter for below one table where we are listing all FDA data entered by patient
   const handleSearchChangeone = (e) => {
-    const value = e.target.value.toLowerCase();
-    setSearchTextone(value);
-
-    const allRegisterListFilter = getfdaData.filter((item) =>
-      item.name.toLowerCase().includes(value)
-    );
-
-    setFilteredDataone(allRegisterListFilter);
+    setSearchTextone(e.target.value);
   };
+
+  useEffect(() => {
+    const q = (searchTextone || "").toLowerCase().trim();
+    if (!q) {
+      setFilteredDataone(getfdaData);
+      return;
+    }
+    const allRegisterListFilter = getfdaData.filter(
+      (item) =>
+        item.name?.toLowerCase().includes(q) ||
+        item.gks_id?.toLowerCase().includes(q) ||
+        item.phone?.toString().includes(q)
+    );
+    setFilteredDataone(allRegisterListFilter);
+  }, [getfdaData, searchTextone]);
 
   useEffect(() => {
     const token = localStorage.getItem("Authorization");

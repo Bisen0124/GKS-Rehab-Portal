@@ -26,6 +26,7 @@ import CustomizerProvider from './_helper/Customizer/CustomizerProvider';
 import { jwtDecode } from 'jwt-decode';
 import { toast } from 'react-toastify';
 import { BranchProvider } from './contexts/BranchContext';
+import GlobalSelectEnhancer from './Components/Common/GlobalSelectEnhancer';
 
 
 
@@ -85,6 +86,7 @@ const App = () => {
                                               <ChartistProvider>
                                                 <AnimationThemeProvider>
                                                   <Routers />
+                                                  <GlobalSelectEnhancer />
                                                 </AnimationThemeProvider>
                                               </ChartistProvider>
                                             </ChartjsProvider>
